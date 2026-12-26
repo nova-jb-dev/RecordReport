@@ -1,0 +1,60 @@
+version: '3'
+
+tasks:
+  frontend:install:
+    dir: frontend
+    cmds:
+      - npm ci
+
+  frontend:check:
+    dir: frontend
+    cmds:
+      - npm run check
+
+  frontend:build:
+    dir: frontend
+    cmds:
+      - npm run build
+
+  bindings:generate:
+    cmds:
+      - wails3 generate bindings -ts -d frontend/bindings
+
+  bindings:check:
+    cmds:
+      - wails3 generate bindings -ts -d frontend/bindings
+      - git diff --exit-code frontend/bindings
+
+  test:go:
+    cmds:
+      - go test -race ./cmd/... ./internal/...
+
+  lint:go:
+    cmds:
+      - go vet ./cmd/... ./internal/...
+      - golangci-lint run ./cmd/... ./internal/...
+      - GOOS=windows CGO_ENABLED=0 go vet .
+      - GOOS=windows CGO_ENABLED=0 golangci-lint run .
+
+  windows:syso:
+    cmds:
+      - wails3 generate syso -arch amd64 -icon build/windows/icon.ico -info build/windows/info.json -manifest build/windows/wails.exe.manifest -out recordreport_windows_amd64.syso
+
+  build:windows:
+    deps: [frontend:build, windows:syso]
+    env:
+      CGO_ENABLED: '0'
+      GOOS: windows
+      GOARCH: amd64
+    cmds:
+      - go build -tags production -trimpath -ldflags "-w -s -H windowsgui" -o bin/RecordReport.exe .
+
+  package:windows:nsis:
+    deps: [build:windows]
+    cmds:
+      - sh -c 'VER=$(tr -d "[:space:]" < internal/appinfo/VERSION) && makensis -DINFO_PRODUCTVERSION="$VER" -DARG_WAILS_AMD64_BINARY=../../../bin/RecordReport.exe build/windows/nsis/project.nsi'
+
+  build:linux:
+    deps: [frontend:build]
+    cmds:
+      - go build -tags production -trimpath -ldflags "-w -s" -o bin/RecordReport .

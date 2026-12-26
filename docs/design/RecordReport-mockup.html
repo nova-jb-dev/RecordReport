@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RecordReport mockup</title>
+<meta name="claude:search" content="Clickable mockup of RecordReport, a desktop app that checks SPF, DKIM and DMARC for many domains and moves each one towards a reject policy. Has a dashboard, bulk check, domain, reports and settings screens with sample data. Dark indigo app interface, also light. Email authentication checker, DMARC report analyser.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0b0e15);--side:light-dark(#f1f1fb,#10141e);--panel:light-dark(#f7f7fc,#151a26);--line:light-dark(#d9dae8,#2a3142);
+--ink:light-dark(#12141f,#f2f4fa);--dim:light-dark(#545a70,#a3abc0);
+--acc:light-dark(#4a45d6,#8f94ff);--onacc:light-dark(#fff,#0b0e15);--accbg:light-dark(#e4e4fb,#22264a);
+--ok:light-dark(#0b7a5b,#4fd1a5);--okbg:light-dark(#dcf4ec,#12332b);
+--warn:light-dark(#8a5300,#f5bd5c);--warnbg:light-dark(#fdeecf,#38290f);
+--bad:light-dark(#b3203f,#ff8b9f);--badbg:light-dark(#fce2e7,#3d1722)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.02em}h2{font-size:18px;line-height:1.3;font-weight:600}h3{font-size:15px;font-weight:600}
+code,.mono,textarea{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:13.5px}code{overflow-wrap:anywhere}
+.dim{color:var(--dim)}.sm{font-size:13.5px}
+button,input,select,textarea{font:inherit;color:inherit}
+button,a.b{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:600;white-space:nowrap}
+.b:hover{border-color:var(--acc)}.b.p{background:var(--acc);border-color:var(--acc);color:var(--onacc)}.b:disabled{opacity:.5;cursor:not-allowed}
+.b.t{border-color:transparent;background:none;color:var(--acc);padding:0 8px}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px 12px;min-height:44px;width:100%;font-size:16px}
+textarea{font-size:14.5px;line-height:1.65;resize:vertical}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;grid-template-columns:216px minmax(0,1fr);height:100%}
+aside{background:var(--side);border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:4px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;padding:0 10px 18px}
+.logo svg{width:26px;height:26px;flex:none}
+nav{display:grid;gap:4px}
+nav a{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;color:var(--dim);text-decoration:none;font-weight:600}
+nav a:hover{color:var(--ink)}nav a[aria-current]{background:var(--accbg);color:var(--ink)}
+nav b{margin-left:auto;background:var(--bad);color:var(--bg);border-radius:20px;font-size:13px;padding:0 8px;line-height:22px}
+.foot{margin-top:auto;padding:12px;font-size:13px;color:var(--dim)}.foot button{background:none;border:0;padding:0;color:var(--acc);font-weight:600;min-height:32px}
+main{overflow:auto;padding:28px clamp(16px,3vw,40px) 56px}
+main>*{max-width:1180px;margin-inline:auto}
+.head{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:22px}
+.head p{color:var(--dim);margin-top:6px}.acts{display:flex;flex-wrap:wrap;gap:8px}
+.tag{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:600;white-space:nowrap}
+.ok{color:var(--ok);background:var(--okbg)}.warn{color:var(--warn);background:var(--warnbg)}.fail{color:var(--bad);background:var(--badbg)}.rev{color:var(--acc);background:var(--accbg)}.off{color:var(--dim);background:var(--panel)}
+.tag .i{width:13px;height:13px;stroke-width:3}
+.pipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:26px}
+.pipe button{border:0;text-align:left;padding:18px 16px 18px 34px;background:var(--panel);clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%,18px 50%);display:grid;min-height:118px;align-content:space-between}
+.pipe button:first-child{clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%);padding-left:20px;background:var(--badbg)}
+.pipe button:nth-child(2){background:var(--accbg)}.pipe button:nth-child(3){background:color-mix(in srgb,var(--acc) 42%,var(--bg))}.pipe button:nth-child(4){background:var(--acc);color:var(--onacc)}
+.pipe b{font-size:46px;line-height:1;font-weight:700;letter-spacing:-.03em}.pipe span{font-weight:600}
+.pipe [aria-pressed=true] span{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.bar input{flex:1 1 220px;max-width:340px}
+.grp{display:flex;gap:10px;align-items:baseline;padding:20px 0 8px;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1.35fr) 212px minmax(0,1fr) minmax(0,1.35fr);gap:16px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0}
+.row>a,.link{color:var(--ink);font-weight:600;text-decoration:none;overflow-wrap:anywhere}.row>a:hover{color:var(--acc)}
+.tri{display:flex;gap:6px}.tri .tag{padding:2px 6px;font-size:13px;gap:4px}.due{display:none}
+.track{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-bottom:5px;max-width:150px}.track i{height:6px;background:var(--line)}.track i.on{background:var(--acc)}.track.f i.on{background:var(--bad)}
+.row .b{justify-content:space-between;width:100%;white-space:normal;text-align:left;padding-block:8px;line-height:1.3}
+.panel{background:var(--panel);border-radius:12px;padding:20px}
+.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+.stack{display:grid;gap:16px}
+.rec{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 8px 8px 14px;margin-top:8px}.rec code{flex:1;font-size:14px;line-height:1.7}
+mark{background:var(--accbg);color:inherit;border-radius:4px;padding:2px 4px;font-weight:500}
+dl{margin:0}dl>div{display:grid;grid-template-columns:152px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}dt{font-weight:600;display:flex;gap:8px;align-items:center;align-self:start}dd{margin:0}dd code{display:block;color:var(--dim)}
+.note{display:flex;gap:10px;padding:8px 0}.note .tag{align-self:flex-start;flex:none;min-width:94px;justify-content:center}
+.res{border-top:1px solid var(--line)}.res summary{display:grid;grid-template-columns:20px minmax(0,1.4fr) repeat(3,92px) minmax(0,1fr);gap:12px;align-items:center;min-height:54px;cursor:pointer;list-style:none}.res summary::-webkit-details-marker{display:none}
+.res summary>.i{transition:transform .15s}.res[open] summary>.i{transform:rotate(90deg)}.res .in{padding:2px 0 16px 32px}.res summary .tag{justify-self:start}
+.drop{border:2px dashed var(--acc);border-radius:12px;padding:22px;display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between;background:color-mix(in srgb,var(--accbg) 45%,var(--bg))}
+.days{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:3px;margin:12px 0 6px}.days i{height:34px;background:var(--acc);border-radius:2px}.days i.no{background:repeating-linear-gradient(45deg,var(--line) 0 3px,transparent 3px 7px);outline:1px solid var(--line);outline-offset:-1px}
+.ends{display:flex;justify-content:space-between}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;color:var(--dim);font-size:13.5px;padding:8px 10px 8px 0}td{border-top:1px solid var(--line);padding:12px 10px 12px 0;vertical-align:middle}
+.seg{display:inline-grid;min-width:172px;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;background:var(--bg);min-height:44px;padding:0 10px;font-weight:600;font-size:13.5px;white-space:nowrap}.seg [aria-pressed=true]{background:var(--acc);color:var(--onacc)}
+.chk{list-style:none;margin:12px 0 0;padding:0}.chk li{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.chk .i{margin-top:3px;stroke-width:3}
+.hist{list-style:none;margin:10px 0 0;padding:0}.hist li{display:grid;grid-template-columns:92px 1fr;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:8px 24px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:8px;padding:12px 18px;font-weight:600;max-width:min(520px,90vw);width:max-content;z-index:5}#toast:empty{display:none}
+@media(max-width:960px){#app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+aside{border-right:0;border-bottom:1px solid var(--line);padding:10px 16px;flex-flow:row wrap;align-items:center}.logo{padding:0 12px 0 0}nav{display:flex;overflow-x:auto;order:3;width:100%}nav a{flex:none}.foot{margin:0 0 0 auto;padding:0}
+.two{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1.2fr) 212px minmax(0,1.2fr);gap:12px}.row>.st{display:none}.due{display:block;font-weight:400}}
+@media(max-width:600px){.foot span{display:none}.pipe{grid-template-columns:1fr 1fr}.pipe button,.pipe button:first-child{clip-path:none;padding:14px;min-height:96px;border-radius:8px}.row{grid-template-columns:minmax(0,1fr)}.row .b{grid-column:1/-1}
+.res summary{grid-template-columns:20px minmax(0,1fr) auto;padding:10px 0}.res summary>.tag:not(:last-child){display:none}.res .in{padding-left:0}
+dl>div,.set{grid-template-columns:minmax(0,1fr);gap:4px}.days i{height:24px}.days{gap:2px}
+}
+@media(max-width:800px){table thead{display:none}table tr{display:grid;padding:10px 0;border-top:1px solid var(--line)}td{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;border:0;padding:4px 0;align-items:center}td::before{content:attr(data-l);color:var(--dim);font-size:13.5px}}
+</style>
+<div id="app">
+<aside>
+<div class="logo"><svg viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="6" fill="var(--acc)"/><path d="M6 8.5h14v9H6zM6 9l7 5 7-5" fill="none" stroke="var(--onacc)" stroke-width="2" stroke-linejoin="round"/></svg>RecordReport</div>
+<nav id="nav" aria-label="Screens"></nav>
+<div class="foot"><span>Mockup with sample data, set on 24 Dec 2026.<br></span><button data-a="reset">Start again</button></div>
+</aside>
+<main id="main" tabindex="-1"></main>
+</div>
+<div id="toast" role="status"></div>
+<script>
+{
+const $=q=>document.querySelector(q),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const P={ok:'M4 12l5 5L20 6',warn:'M12 5v9M12 18.5v.5',fail:'M6 6l12 12M18 6L6 18',rev:'M12 18.5v.5M9 8a3 3 0 1 1 4 3c-1 .5-1 1.5-1 3',off:'M6 12h12',go:'M9 5l7 7-7 7',dash:'M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z',check:'M10 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12M15 15l5 5',rep:'M12 15V4M7 9l5-5 5 5M4 15v5h16v-5',set:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',dom:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',cal:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`,tag=(k,t)=>`<span class="tag ${k}">${ic(k)}${t}</span>`;
+const ST=['Fix records','Monitor','Quarantine','Reject'];
+const init=()=>({view:'dashboard',dom:'northgate.example',q:'',f:-1,up:false,live:false,re:false,ap:false,list:null,cls:{ms:'y',led:'y',post:'y',fwd:'y'}});
+let S=init();
+const rua=d=>`rua=mailto:quarantine@${d}`,SPF='v=spf1 include:spf.protection.outlook.com -all';
+const dk=(d,t)=>[1,2].map(n=>`selector${n}-${d.replaceAll('.','-')}._domainkey.${t}`);
+const NEWF=d=>d.split('.')[0].replace('-','')+'.n-v1.dkim.mail.microsoft',OLD=d=>d.split('.')[0].replace('-','')+'.onmicrosoft.com';
+function doms(){const L=[
+{id:'northgate.example',c:'Northgate Motors',s:S.live?2:1,t:['ok','ok','ok'],due:S.live?'Mon 25 Jan':'Overdue by 1 day',late:!S.live,next:S.live?'Review on 25 Jan':ready()?'Publish the quarantine record':S.up?'Confirm one sender':"Upload December's reports",to:S.live||ready()?'domain':'reports',pol:S.live?'p=quarantine; sp=quarantine':'p=none; sp=none',spf:[SPF],dk:dk('northgate.example',OLD('northgate')),notes:S.live?[]:[['warn','Policy is <code>p=none</code>, so failing mail is still delivered.']],
+ h:[...(S.live?[['24 Dec 2026','Quarantine record found live in DNS. Review set for 25 Jan.']]:[]),...(S.up?[['24 Dec 2026','39 new report files added.']]:[]),['11 Dec 2026','31 report files added.'],['23 Nov 2026','<code>p=none</code> found live in DNS. Monitoring started.'],['20 Nov 2026','First check: DMARC record missing.']]},
+{id:'northgate-vans.example',c:'Northgate Motors',s:1,t:['ok','ok',S.ap?'ok':'rev'],due:'Mon 4 Jan',next:S.ap?'Review on 4 Jan':'Confirm where reports go',pol:'p=none; sp=none',r:'northgate.example',spf:[SPF],dk:dk('northgate-vans.example',NEWF('northgate')),notes:[...(S.ap?[]:[['rev','Reports go to <code>quarantine@northgate.example</code>. That domain has authorised it, but check it belongs to the same client.']]),['warn','Policy is <code>p=none</code>, so failing mail is still delivered.']],h:[...(S.ap?[['24 Dec 2026','Shared reporting to northgate.example confirmed.']]:[]),['4 Dec 2026','<code>p=none</code> found live in DNS. Monitoring started.']]},
+{id:'northgate-parts.example',c:'Northgate Motors',s:1,t:['ok','ok','warn'],due:'Mon 4 Jan',next:'Authorise its reports',pol:'p=none',r:'northgate.example',spf:[SPF],dk:dk('northgate-parts.example',NEWF('northgate')),notes:[['warn','Reports are being dropped. <code>northgate.example</code> has not authorised reports for this domain.'],['warn','Policy is <code>p=none</code>, so failing mail is still delivered.'],['off','<code>sp</code> is blank, so subdomains follow <code>p</code>.']],h:[['4 Dec 2026','<code>p=none</code> found live in DNS. Monitoring started.']]},
+{id:'harbourdental.example',c:'Harbour Dental',s:2,t:['ok','ok','ok'],due:'Mon 28 Dec',next:'Review in 4 days',pol:'p=quarantine; sp=quarantine',spf:[SPF],dk:dk('harbourdental.example',OLD('harbourdental')),notes:[],h:[['27 Nov 2026','Quarantine record found live in DNS.'],['26 Oct 2026','<code>p=none</code> found live in DNS. Monitoring started.']]},
+{id:'harbour-smiles.example',c:'Harbour Dental',s:S.re?1:0,t:['ok',S.re?'ok':'fail','ok'],due:S.re?'Mon 25 Jan':'Not started',next:S.re?'Review on 25 Jan':'Publish DKIM',pol:'p=none; sp=none',spf:[SPF],dk:S.re?dk('harbour-smiles.example',NEWF('harbourdental')):null,notes:[...(S.re?[]:[['fail','No DKIM found at <code>selector1</code> or <code>selector2</code>.']]),['warn','Policy is <code>p=none</code>, so failing mail is still delivered.']],h:[...(S.re?[['24 Dec 2026','DKIM found. All three records pass. Monitoring started.']]:[]),['21 Dec 2026','First check: DKIM missing.']]},
+{id:'fernhill.example',c:'Fernhill School',s:0,t:['fail','ok','ok'],due:'Not started',next:'Merge two SPF records',pol:'p=none; sp=none',spf:[SPF,'v=spf1 include:_spf.postwing.example ~all'],dk:dk('fernhill.example',OLD('fernhill')),notes:[['fail','Two SPF records found. Only one is allowed, so receivers treat SPF as broken.'],['warn','Policy is <code>p=none</code>, so failing mail is still delivered.']],h:[['21 Dec 2026','First check: two SPF records.']]},
+{id:'millroad.example',c:'Mill Road Garage',s:3,t:['ok','ok','ok'],due:'Wed 10 Mar',next:'Nothing until March',pol:'p=reject; sp=reject; np=reject',spf:[SPF],dk:dk('millroad.example',OLD('millroad')),notes:[],h:[['10 Dec 2026','Reject record found live in DNS. Checks now every 3 months.'],['9 Nov 2026','Quarantine record found live in DNS.'],['5 Oct 2026','<code>p=none</code> found live in DNS. Monitoring started.']]},
+{id:'millroad-mot.example',c:'Mill Road Garage',s:3,parked:1,t:['ok','off','ok'],due:'Wed 10 Mar',next:'Nothing until March',pol:'p=reject; sp=reject; np=reject',r:'millroad.example',spf:['v=spf1 -all'],dk:null,notes:[['off','Marked as parked: it sends no email, so DKIM is not needed.']],h:[['10 Dec 2026','Reject record found live in DNS. Parked domains skip the earlier stages.']]}];
+return L}
+const SND=[{k:'ms',n:'Microsoft 365',d:'192.0.2.10 and 41 others',m:[2731,4812],s:'ok',q:['ok','ok']},{k:'post',n:'postwing.example',d:'203.0.113.40, newsletters',m:[640,1120],s:'warn',q:['ok','ok']},{k:'led',n:'ledgerly.example',d:'203.0.113.77, invoices',m:[122,214],s:'warn',q:['warn','ok'],since:1},{k:'fwd',n:'Forwarded copies',d:'8 different servers',m:[35,63],s:'fail',q:['ok','ok']},{k:'unk',n:'198.51.100.23',d:'No name found',m:[0,31],s:'fail',q:['fail','fail']}];
+const AL={ok:'Matches',warn:"Doesn't match",fail:'Fails'};
+const snd=()=>SND.filter(x=>x.m[+S.up]),q=x=>x.q[+S.up];
+function gate(){const L=snd(),un=L.filter(x=>!S.cls[x.k]),bad=L.filter(x=>S.cls[x.k]=='y'&&q(x)!='ok'),c=S.up?28:17;return[[1,'31 days at this stage','Needs 30'],[c>24,`${c} of the last 30 days covered`,'Needs 25'],[!un.length,un.length?`${un[0].n} not identified`:'Every sender identified',un.length?"Mark it as genuine or not ours":''],[!bad.length,bad.length?`${bad[0].n} is genuine but failing`:'Genuine senders passed for 14 days',bad.length?'Fix it before moving on':''],[1,'SPF, DKIM and DMARC pass today','']]}
+function ready(){return gate().every(g=>g[0])}
+const rec=(h,v,raw)=>`<div class="rec"><code><span class="dim">${h}</span><br>${v}</code><button class="b" data-a="copy" data-v="${esc(raw||v)}">Copy</button></div>`;
+const track=s=>`<div class="track ${s?'':'f'}" aria-hidden="true">${[0,1,2,3].map(i=>`<i class="${i<=s?'on':''}"></i>`).join('')}</div>`;
+const notes=d=>d.notes.length?d.notes.map(n=>`<div class="note">${tag(n[0],{ok:'Pass',warn:'Warning',fail:'Fail',rev:'Review',off:'Note'}[n[0]])}<span>${n[1]}</span></div>`).join(''):'<p class="dim">Nothing to fix or review.</p>';
+
+const V={
+dashboard(){const L=doms();return`<div class="head"><div><h1>Your domains</h1><p>${L.filter(d=>d.late).length?'1 review is overdue and ':''}${L.filter(d=>!d.s).length} ${L.filter(d=>!d.s).length==1?'domain needs':'domains need'} records fixing.</p></div><div class="acts"><button class="b" data-go="reports">Upload reports</button><button class="b p" data-go="check">Check domains</button></div></div>
+<div class="pipe" role="group" aria-label="Filter by stage">${ST.map((t,i)=>`<button data-a="f" data-i="${i}" aria-pressed="${S.f==i}"><b>${L.filter(d=>d.s==i).length}</b><span>${t}</span></button>`).join('')}</div>
+<div class="bar"><input id="q" type="search" placeholder="Search domains or clients" aria-label="Search domains or clients" value="${esc(S.q)}">${S.f>-1?`<button class="b t" data-a="f" data-i="-1">Show all stages</button>`:''}</div><div id="list">${rows()}</div>`},
+check(){const all=doms(),want=S.list||all.map(d=>d.id),L=want.map(id=>all.find(d=>d.id==id)||{id,x:1}),bad=L.filter(d=>d.s===0).length,good=L.filter(d=>d.s>0).length;
+return`<div class="head"><div><h1>Check domains</h1><p>Paste one per line, or a list separated by commas.</p></div></div>
+<div class="two"><div class="stack"><textarea id="ta" rows="8" aria-label="Domains to check" spellcheck="false">${esc(want.join('\n'))}</textarea><div class="acts"><button class="b p" data-a="run">Check these domains</button><button class="b" data-a="toast" data-v="In the app, this opens a CSV or text file.">Open a file</button></div></div>
+<div class="panel"><h2>${good} pass, ${bad} ${bad==1?'fails':'fail'}</h2><p class="dim" style="margin:6px 0 16px">${S.re?'Rechecked just now. <b>harbour-smiles.example</b> now passes. <b>fernhill.example</b> still has two SPF records.':'Last checked 21 Dec at 16:12. A pass can still have warnings to look at.'}</p><button class="b p" data-a="re" ${bad&&!S.re?'':'disabled'}>${ic('check')}Recheck ${bad} that failed</button></div></div>
+<div style="margin-top:26px">${[...L].sort((a,b)=>(a.s??9)-(b.s??9)).map(d=>d.x?`<div class="note res" style="padding-block:16px">${tag('off','Not checked')}<span><b>${esc(d.id)}</b>. This mockup can't look up real DNS.</span></div>`:`<details class="res" ${d.s?'':'open'}><summary>${ic('go')}<span class="link">${d.id}</span>${['SPF','DKIM','DMARC'].map((n,i)=>tag(d.t[i],n)).join('')}${tag(d.s?'ok':'fail',d.s?(d.notes.filter(n=>n[0]!='off').length?'Pass with notes':'Pass'):'Fail')}</summary><div class="in">${notes(d)}<button class="b t" data-dom="${d.id}">Open domain</button></div></details>`).join('')}</div>`},
+domain(){const L=doms(),d=L.find(x=>x.id==S.dom)||L[0],r=d.r||d.id;
+return`<div class="head"><div><h1 style="overflow-wrap:anywhere">${d.id}</h1><p>${d.c}${d.parked?', parked':''}. Stage: <b style="color:var(--ink)">${ST[d.s]}</b>. Next review: ${d.due}</p></div><div class="acts"><label class="sm dim" style="display:grid;gap:4px">Switch domain<select id="sel">${L.map(x=>`<option ${x.id==d.id?'selected':''}>${x.id}</option>`).join('')}</select></label></div></div>
+<div class="two"><div class="stack"><section class="panel">${step(d)}</section>
+<section class="panel"><h2 style="margin-bottom:12px">Records in DNS</h2><dl>
+<div><dt>SPF ${tag(d.t[0],d.t[0]=='ok'?'Pass':'Fail')}</dt><dd>${d.spf.map(s=>`<code>${s}</code>`).join('')}</dd></div>
+<div><dt>DKIM ${tag(d.t[1],{ok:'Pass',fail:'Fail',off:'Not needed'}[d.t[1]])}</dt><dd>${d.dk?d.dk.map(s=>`<code>${s}</code>`).join(''):'<span class="dim">No record at selector1 or selector2</span>'}</dd></div>
+<div><dt>DMARC ${tag(d.t[2],{ok:'Pass',warn:'Warning',rev:'Review'}[d.t[2]])}</dt><dd><code>v=DMARC1; ${d.pol}; ${rua(r)}</code></dd></div></dl></section></div>
+<div class="stack"><section class="panel"><h2>Notes</h2>${notes(d)}</section><section class="panel"><h2>History</h2><ul class="hist">${d.h.map(h=>`<li><span class="dim sm">${h[0]}</span><span>${h[1]}</span></li>`).join('')}</ul></section></div></div>`},
+reports(){const g=gate(),ok=ready();
+
+return`<div class="head"><div><h1>Reports for northgate.example</h1><p>${S.up?'46 files read: 39 new, 7 duplicates skipped. 11 belonged to northgate-vans.example and were filed there.':'Drop in everything from the reports mailbox. Files are sorted to the right domain for you.'}</p></div></div>
+<div class="two"><div class="stack"><div class="drop"><div><h2>Drop report files here</h2><p class="dim">.xml, .gz, .zip, or whole saved emails (.eml, .msg). Nothing leaves this computer.</p></div><button class="b p" data-a="up" ${S.up?'disabled':''}>${ic('rep')}${S.up?'Sample files added':'Add sample files'}</button></div>
+<section class="panel"><h2>${S.up?28:17} of 30 days covered</h2><div class="days" role="img" aria-label="${S.up?'28 of 30 days covered. 12 and 13 December are missing.':'17 of 30 days covered. 11 to 23 December are missing.'}">${Array.from({length:30},(_,i)=>`<i class="${(S.up?i==18||i==19:i>16)?'no':''}"></i>`).join('')}</div><div class="ends sm dim"><span>24 Nov</span><span>${S.up?'12 and 13 Dec missing':'11 to 23 Dec missing'}</span><span>23 Dec</span></div></section>
+</div>
+<section class="panel"><h2>${S.live?'Quarantine is live':ok?'Ready for quarantine':'Stay at none for now'}</h2><p class="dim" style="margin-top:4px">${S.live?'The next review is on 25 Jan.':ok?'All five checks pass. Publish the new record next.':`${g.filter(x=>!x[0]).length} of 5 checks still to pass.`}</p><ul class="chk">${g.map(x=>`<li style="color:var(--${x[0]?'ok':'bad'})">${ic(x[0]?'ok':'fail')}<span style="color:var(--ink)">${x[1]}${x[2]?`<br><span class="dim sm">${x[2]}</span>`:''}</span></li>`).join('')}</ul><button class="b p" style="width:100%;margin-top:14px" data-dom="northgate.example" ${ok?'':'disabled'}>See the new record</button></section></div>
+<section style="margin-top:26px"><h2 style="margin-bottom:4px">Who is sending as this domain</h2><p class="dim sm" style="margin-bottom:8px">"Doesn't match" means the check passed, but for the sender's own domain instead of this one.</p><table><thead><tr><th>Sender<th>Emails<th>SPF<th>DKIM<th>DMARC<th>Whose is it?</tr></thead><tbody>${snd().map(x=>`<tr><td data-l="Sender"><span><b>${x.n}</b><br><span class="dim sm">${x.d}</span></span></td><td data-l="Emails">${x.m[+S.up].toLocaleString('en-GB')}</td><td data-l="SPF"><span>${tag(x.s,AL[x.s])}</span></td><td data-l="DKIM"><span>${tag(q(x),AL[q(x)])}</span></td><td data-l="DMARC"><span>${tag(q(x)=='ok'?'ok':'fail',q(x)=='ok'?'Pass':'Fail')}${x.since&&S.up?'<br><span class="dim sm">since 9 Dec</span>':''}</span></td><td data-l="Whose?"><span class="seg" role="group" aria-label="${x.n}"><button data-a="cls" data-k="${x.k}" data-v="y" aria-pressed="${S.cls[x.k]=='y'}">Genuine</button><button data-a="cls" data-k="${x.k}" data-v="n" aria-pressed="${S.cls[x.k]=='n'}">Not ours</button></span></td></tr>`).join('')}</tbody></table></section>`},
+settings(){const f=[['m','Usual report mailboxes','Anything else is flagged for review.','quarantine, dmarcreports'],['d','Days at each stage','The DMARC standard suggests at least a month.','30'],['c','Days of reports needed','Out of the last 30.','25'],['p','Pass rate for genuine senders','Measured over the last 14 days with reports.','98%'],['r','Next review after a change','Moves to Monday if it lands on a weekend.','1 month'],['x','Review once at reject','Catches new senders that nobody set up.','3 months']];
+return`<div class="head"><div><h1>Settings</h1><p>These apply to every domain. A single domain can have its own target.</p></div></div><section class="panel">${f.map((x,i)=>`<div class="set" ${i?'':'style="border:0;padding-top:0"'}><label for="s-${x[0]}"><b>${x[1]}</b><br><span class="dim sm">${x[2]}</span></label><input id="s-${x[0]}" value="${x[3]}"></div>`).join('')}</section>
+<section class="panel" style="margin-top:20px"><h2>Your data</h2><p class="dim" style="margin:4px 0 14px">Everything is stored on this computer. The app only goes online to look up DNS.</p><div class="acts"><button class="b" data-a="toast" data-v="In the app, this saves one backup file.">Back up</button><button class="b" data-a="toast" data-v="In the app, this restores a backup file.">Restore</button><button class="b" data-a="toast" data-v="In the app, this exports results as CSV.">Export CSV</button></div></section>`}};
+function rows(){const s=S.q.toLowerCase(),L=doms().filter(d=>(S.f<0||d.s==S.f)&&(d.id+d.c.toLowerCase()).includes(s));if(!L.length)return'<p class="dim" style="padding:28px 0">No domains match.</p>';
+return[...new Set(L.map(d=>d.c))].map(c=>`<div class="grp"><h2>${c}</h2><span class="dim sm">${L.filter(d=>d.c==c).length} shown</span></div>${L.filter(d=>d.c==c).map(d=>`<div class="row"><a href="#domain" data-dom="${d.id}">${d.id}<span class="due sm" style="color:var(--${d.late?'bad':'dim'})">${d.due=='Not started'?ST[d.s]:ST[d.s]+', '+(d.late?d.due.toLowerCase():d.due)}</span></a><span class="tri">${['SPF','DKIM','DMARC'].map((n,i)=>`<span class="tag ${d.t[i]}" title="${n}: ${{ok:'pass',warn:'warning',fail:'fail',rev:'review',off:'not needed'}[d.t[i]]}">${ic(d.t[i])}${n}</span>`).join('')}</span><span class="st">${track(d.s)}<span class="sm" style="color:var(--${d.late?'bad':'dim'})">${d.late?'<b>'+d.due+'</b>':d.due=='Not started'?ST[d.s]:ST[d.s]+', '+d.due}</span></span><button class="b" ${d.to=='reports'?'data-go="reports"':`data-dom="${d.id}"`}>${d.next}${ic('go')}</button></div>`).join('')}`).join('')}
+function step(d){const t=(h,p,b='')=>`<h2 style="font-size:21px">${h}</h2><p class="dim" style="margin:6px 0 10px">${p}</p>${b}`,R=(p,r)=>`v=DMARC1; ${p.split('; ').map(x=>`<mark>${x}</mark>`).join('; ')}; ${rua(r)}`,cal=`<div class="acts" style="margin-top:14px"><button class="b" data-a="toast" data-v="In the app, this saves a calendar file for Outlook.">${ic('cal')}Add review to calendar</button></div>`;
+switch(d.id){
+case'northgate.example':if(S.live)return t('Quarantine is live','Found in DNS just now. Upload the next month of reports at the review on Mon 25 Jan, then move to reject.',cal);
+ const ok=ready(),v='p=quarantine; sp=quarantine';return t(ok?'Publish this record next':'Not ready to tighten yet',ok?'All five checks pass. Replace the current DMARC record with this one. Highlighted parts have changed.':'This will be the next record, once the reports show it is safe.',`<div style="${ok?'':'opacity:.55'}">${rec('_dmarc.northgate.example, TXT',R(v,d.id),`v=DMARC1; ${v}; ${rua(d.id)}`)}</div><div class="acts" style="margin-top:14px">${ok?`<button class="b p" data-a="live">I've published it, check DNS</button>`:`<button class="b p" data-go="reports">Go to reports</button>`}</div>`);
+case'northgate-vans.example':return S.ap?t('Monitoring until 4 Jan','Shared reporting to northgate.example is confirmed. Upload its reports at the review.',cal):t('Is northgate.example the same client?','This domain sends its reports to <code>quarantine@northgate.example</code>. DNS shows that domain accepts them, but not who owns it.',`<div class="acts"><button class="b p" data-a="ap">Yes, same client</button><button class="b" data-a="toast" data-v="In the app, this suggests a new rua address.">No, change it</button></div>`);
+case'northgate-parts.example':return t('Authorise its reports','Add this record on <b>northgate.example</b>. The wildcard there no longer covers this domain, because a separate entry was added for northgate-vans.example.',rec('northgate-parts.example._report._dmarc.northgate.example, TXT','v=DMARC1')+`<div class="acts" style="margin-top:14px"><button class="b p" data-a="toast" data-v="Still not found. It can take a while to update.">I've added it, check DNS</button></div>`);
+case'harbour-smiles.example':return S.re?t('Monitoring started','All three records pass. Upload its reports at the review on Mon 25 Jan.',cal):t('Publish DKIM','Copy the two exact CNAME values from Microsoft Defender, publish them, then switch signing on there.',`<div class="acts"><button class="b p" data-a="re">I've published them, check DNS</button></div>`);
+case'fernhill.example':return t('Merge two SPF records','Delete both SPF records and publish this one.',rec('fernhill.example, TXT','v=spf1 include:spf.protection.outlook.com include:_spf.postwing.example -all')+`<div class="acts" style="margin-top:14px"><button class="b p" data-a="toast" data-v="Still two SPF records in DNS.">I've published it, check DNS</button></div>`);
+case'harbourdental.example':return t('Review due on Mon 28 Dec','Upload the last month of reports then. If they are clean, this will be the final record.',`<div style="opacity:.55">${rec('_dmarc.harbourdental.example, TXT',R('p=reject; sp=reject; np=reject',d.id),`v=DMARC1; p=reject; sp=reject; np=reject; ${rua(d.id)}`)}</div>`+cal);
+default:return t('Fully protected','This domain has its final record. The next check is on Wed 10 Mar.',cal)}}
+let tt;const toast=m=>{$('#toast').textContent=m;clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',3600)};
+const N=[['dashboard','dash','Dashboard'],['check','check','Check'],['domain','dom','Domain'],['reports','rep','Reports'],['settings','set','Settings']];
+function draw(top){$('#nav').innerHTML=N.map(n=>`<a href="#${n[0]=='settings'?'options':n[0]}" ${S.view==n[0]?'aria-current="page"':''}>${ic(n[1])}${n[2]}${n[0]=='dashboard'&&!S.live?'<b title="1 overdue review">1</b>':''}</a>`).join('');$('#main').innerHTML=V[S.view]();if(top)$('#main').scrollTop=0}
+const go=v=>{S.view=v;const h=v=='settings'?'options':v;if(location.hash!='#'+h)location.hash=h;draw(1)};
+addEventListener('hashchange',()=>{const h=location.hash.slice(1),v=h=='options'?'settings':h;if(V[v]&&v!=S.view){S.view=v;draw(1)}});
+addEventListener('click',e=>{const b=e.target.closest('[data-go],[data-dom],[data-a]');if(!b||b.disabled)return;const x=b.dataset;
+if(x.dom){e.preventDefault();S.dom=x.dom;return go('domain')}if(x.go)return go(x.go);
+({f(){S.f=S.f==x.i?-1:+x.i},reset(){S=init();go('dashboard')},copy(){navigator.clipboard?.writeText(x.v).then(()=>toast('Copied'),()=>toast('Copy was blocked. Select the text instead.'))},toast(){toast(x.v)},
+run(){S.list=[...new Set($('#ta').value.toLowerCase().split(/[\s,;]+/).filter(Boolean))];toast(`Checked ${S.list.length} domains`)},re(){S.re=true;toast('harbour-smiles.example now passes')},up(){S.up=true;toast('39 new files added, 7 duplicates skipped')},cls(){S.cls[x.k]=x.v},ap(){S.ap=true;toast('Shared reporting confirmed')},live(){S.live=true;toast('Record is live. Review set for Mon 25 Jan.')}})[x.a]();
+if(!['copy','toast','reset'].includes(x.a))draw()});
+addEventListener('input',e=>{if(e.target.id=='q'){S.q=e.target.value;$('#list').innerHTML=rows()}});
+addEventListener('change',e=>{if(e.target.id=='sel'){S.dom=e.target.value;draw(1)}});
+const start=d=>{if(d?.view)S={...S,...d};const h=location.hash.slice(1),v=h=='options'?'settings':h;if(V[v])S.view=v;draw()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>

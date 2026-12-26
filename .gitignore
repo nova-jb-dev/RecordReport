@@ -1,0 +1,57 @@
+# Build output
+/bin/
+/build/bin/
+/dist/
+/release/
+/.task/
+node_modules/
+frontend/dist/*
+!frontend/dist/.gitkeep
+*.exe
+*.syso
+*.test
+*.out
+coverage*
+
+# Client data: must never be committed
+*.db
+*.db-*
+*.sqlite*
+*.eml
+*.msg
+*.xml.gz
+*.gz
+*.zip
+*.ics
+*.csv
+/data/
+/reports/
+/backups/
+/exports/
+*.log
+
+# Invented test files only
+!**/testdata/
+!**/testdata/**
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+
+# Editors, agents and system files
+.vscode/
+.idea/
+.agents/
+.gemini/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Working notes
+/PLAN.md
+/Pre-planning/
+/RecordReport-prompt.md
+/RecordReport-mockup.html

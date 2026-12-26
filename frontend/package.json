@@ -1,0 +1,29 @@
+{
+  "name": "recordreport-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build:guide": "node scripts/build-guide.mjs",
+    "dev": "node scripts/build-guide.mjs && vite",
+    "prebuild": "node scripts/build-guide.mjs",
+    "build": "vite build",
+    "precheck": "node scripts/build-guide.mjs",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@fontsource-variable/plus-jakarta-sans": "5.3.1",
+    "@wailsio/runtime": "3.2.0",
+    "svelte": "5.63.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "playwright": "1.66.1",
+    "svelte-check": "4.8.2",
+    "typescript": "6.0.3",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

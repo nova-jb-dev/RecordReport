@@ -1,0 +1,1 @@
+ALTER TABLE checks ADD COLUMN suggested_spf TEXT NOT NULL DEFAULT '';

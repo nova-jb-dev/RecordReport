@@ -1,0 +1,22 @@
+version: "2"
+formatters:
+  enable:
+    - gofmt
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errcheck
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - nilerr
+    - staticcheck
+    - unused
+  settings:
+    misspell:
+      locale: UK
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
