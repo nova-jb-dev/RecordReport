@@ -1,0 +1,1 @@
+ALTER TABLE clients ADD COLUMN dns_host TEXT NOT NULL DEFAULT '';

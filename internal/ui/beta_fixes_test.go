@@ -93,11 +93,11 @@ func TestP2_RecheckWithExplicitUnassignedOrRealClient(t *testing.T) {
 	e := newUITestEnv(t)
 	const dom = "northgate.example"
 	e.seedM365(dom, "v=DMARC1; p=none; sp=none; rua=mailto:quarantine@"+dom)
-	c1, err := e.dash.CreateClient("Northgate Motors", "")
+	c1, err := e.dash.CreateClient("Northgate Motors", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	c2, err := e.dash.CreateClient("Harbour Dental", "")
+	c2, err := e.dash.CreateClient("Harbour Dental", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

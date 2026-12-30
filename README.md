@@ -4,7 +4,7 @@
 
 > **This is a beta.** Check any record before you publish it.
 
-**RecordReport** (`0.1.0`, Brackley Dev) is a local-first Windows and Linux desktop application for checking **DMARC**, **SPF**, and **DKIM** records directly against authoritative DNS, importing DMARC aggregate reports safely, identifying real mail senders, and progressing domains cleanly through the four rollout stages:
+**RecordReport** (`0.1.1`, Brackley Dev) is a local-first Windows and Linux desktop application for checking **DMARC**, **SPF**, and **DKIM** records directly against authoritative DNS, importing DMARC aggregate reports safely, identifying real mail senders, and progressing domains cleanly through the four rollout stages:
 
 1. **Fix records** — repair broken SPF, DKIM, or DMARC syntax and missing alignment before enforcing anything
 2. **Monitor** (`p=none`) — collect aggregate reports and verify every real sender is passing and aligned
@@ -29,9 +29,9 @@ Built with **Go 1.27**, **Wails v3**, **pure-Go SQLite** (`modernc.org/sqlite`, 
 | --- | --- |
 | ![Estate Light](docs/screenshots/03-estate-light.png) | ![Estate Dark](docs/screenshots/03-estate-dark.png) |
 
-| Client View (Dark) | Check Domains (Light) |
+| Client View (Light) | Client View (Dark) |
 | --- | --- |
-| ![Client Dark](docs/screenshots/04-client-dark.png) | ![Check Light](docs/screenshots/02-check-light.png) |
+| ![Client Light](docs/screenshots/04-client-light.png) | ![Client Dark](docs/screenshots/04-client-dark.png) |
 
 | Domain Rollout & SPF Tree (Dark) | Reports & Senders (Light) |
 | --- | --- |
@@ -41,7 +41,7 @@ Built with **Go 1.27**, **Wails v3**, **pure-Go SQLite** (`modernc.org/sqlite`, 
 | --- | --- |
 | ![Settings Light](docs/screenshots/07-settings-light.png) | ![Guide Dark](docs/screenshots/08-guide-dark.png) |
 
-All 16 light and dark screenshots live in [docs/screenshots/](docs/screenshots/).
+All 14 light and dark screenshots live in [docs/screenshots/](docs/screenshots/).
 
 ---
 
@@ -49,13 +49,14 @@ All 16 light and dark screenshots live in [docs/screenshots/](docs/screenshots/)
 
 RecordReport is designed so **client domains, reports, email headers, and databases never leave your machine**:
 
-- **No accounts, no cloud sync, no telemetry, no crash reporting, no auto-update checks.**
+- **No accounts, no cloud sync, no telemetry, no crash reporting.**
 - **No mailbox access and no DNS provider APIs.** You drop or browse for report files manually and apply suggested DNS records in your own DNS control panel.
 - **Local storage:** everything is stored in a single per-user SQLite database (`%LOCALAPPDATA%\RecordReport\recordreport.db` on Windows; `$XDG_DATA_HOME/RecordReport/recordreport.db` or `~/.local/share/RecordReport/recordreport.db` on Linux), alongside local `backups/` and rotating `logs/`.
 - **Exact network traffic RecordReport does make:**
   - **Authoritative DNS checking:** DNS-over-HTTPS queries to Cloudflare (`https://cloudflare-dns.com/dns-query`) or fallback Google (`https://dns.google/dns-query`) to discover authoritative nameservers cleanly, followed by direct authoritative UDP/TCP port 53 queries (`TXT`, `CNAME`, `NS`, `MX`, `A`, `AAAA`) for checked domains, SPF `include:`/`redirect=` chains, and DKIM selectors.
   - **Dead-zone / blocked port 53 handling:** If a nameserver times out on port 53, RecordReport sends one UDP probe query to `1.1.1.1:53`. If port 53 responds, it keeps using port 53 and falls back to DoH only for the unreachable domain; if port 53 appears blocked by the local network, it falls back cleanly to DoH for the remainder of that run.
   - **Reverse DNS for imported report IPs:** After importing DMARC reports, RecordReport resolves PTR names (and `ORG_NAME` context) locally in the background using the DNS resolver for up to **1,000 newly seen source IPs per upload** and caches the results locally so repeated uploads do not re-query them. Raw uploaded emails/XML files and report contents are never sent anywhere.
+  - **Signed updates (optional, on by default):** At most once every 24 hours (and when you click **Check now** in **Settings → Updates**), RecordReport checks `https://github.com/nova-jb-dev/RecordReport/releases/latest/download/release-signed.json` over HTTPS, sending only `User-Agent: RecordReport` with zero user, client, domain, or PC data. **Updates are cryptographically signed (ECDSA P-256) and checked against public keys compiled into the app before they are downloaded or installed**, and the installer's SHA-256 checksum is verified twice before launch. Nothing is downloaded or installed without your click, portable copies only link to the GitHub release page, and daily checks can be switched off in **Settings**.
 
 ---
 
@@ -116,7 +117,7 @@ makensis -DINFO_PRODUCTVERSION="$(tr -d '[:space:]' < internal/appinfo/VERSION)"
 
 Outputs:
 - `bin/RecordReport.exe`
-- `bin/RecordReport-0.1.0-setup.exe`
+- `bin/RecordReport-Setup.exe`
 
 *(You can also run `task package:windows:nsis` if [Taskfile.yml](Taskfile.yml) / `task` is installed.)*
 
@@ -136,7 +137,8 @@ Outputs:
   - Checks for Microsoft Edge WebView2 Runtime; if missing, shows where to install it (`winget install Microsoft.EdgeWebView2Runtime`).
 
 ### Update
-- Close RecordReport and run a newer `RecordReport-Setup.exe`. It replaces the program files in place without removing your database or backups.
+- **Installed copy (signed self-update):** When a signed release is published, RecordReport shows a green banner at the top of the window (and a subtle red dot on its Windows taskbar icon). Click **Download update** to download and verify the installer in the background while you keep working, then click **Update and restart** to update in place without touching your database or backups.
+- **Portable copy or manual update:** Close RecordReport and run a newer `RecordReport-Setup.exe` (or replace `RecordReport.exe`). Your database and backups in `%LOCALAPPDATA%\RecordReport` are always preserved.
 
 ### Uninstall
 - Open **Settings -> Apps -> Installed apps**, find **RecordReport**, and choose **Uninstall** (or run the Start menu / AppData uninstaller).

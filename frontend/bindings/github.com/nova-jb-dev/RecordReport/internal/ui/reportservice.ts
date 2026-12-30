@@ -53,6 +53,22 @@ export function DismissUploadSummary(uploadID: number): $CancellablePromise<void
 }
 
 /**
+ * ExportDomainReportCSV opens a native OS Save dialog and writes a formula-safe supplier CSV.
+ * When detailed is false (Standard), it exports one grouped row per sender matching the app's table.
+ * When detailed is true (Detailed), it breaks each sender down by source IP and reverse DNS.
+ */
+export function ExportDomainReportCSV(domainID: number, detailed: boolean): $CancellablePromise<string> {
+    return $Call.ByID(161640375, domainID, detailed);
+}
+
+/**
+ * GetDomainReportTextSummary returns a plain-text supplier summary (Standard grouped or Detailed per-IP).
+ */
+export function GetDomainReportTextSummary(domainID: number, detailed: boolean): $CancellablePromise<string> {
+    return $Call.ByID(133639022, domainID, detailed);
+}
+
+/**
  * GetDomainReports returns 30-day UTC coverage, sender rows, move-forward gate, and reverse-DNS status.
  */
 export function GetDomainReports(domainID: number): $CancellablePromise<$models.DomainReportsDTO> {

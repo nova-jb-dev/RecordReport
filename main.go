@@ -24,6 +24,9 @@ var assets embed.FS
 //go:embed THIRD_PARTY_NOTICES.md
 var thirdPartyNotices string
 
+//go:embed update-keys.txt
+var embeddedUpdateKeys string
+
 const strictCSP = "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
 
 func cspMiddleware(next http.Handler) http.Handler {
@@ -86,6 +89,23 @@ func (h *wailsHost) CloseWindow() {
 	}
 }
 
+func (h *wailsHost) OpenURL(rawURL string) error {
+	if h.app == nil {
+		return nil
+	}
+	return h.app.Browser.OpenURL(rawURL)
+}
+
+func (h *wailsHost) SetTaskbarUpdateDot(show bool) {
+	if h.win == nil {
+		return
+	}
+	hwnd := uintptr(h.win.NativeWindow())
+	if hwnd != 0 {
+		ui.SetWindowsTaskbarUpdateDot(hwnd, show)
+	}
+}
+
 func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -117,6 +137,9 @@ func main() {
 	resolver := dnsx.New(dnsx.Config{})
 	backend := ui.NewBackend(ctx, st, resolver, clk, logger, paths)
 	backend.SetThirdPartyNotices(thirdPartyNotices)
+	if uerr := backend.ConfigureUpdater(embeddedUpdateKeys); uerr != nil {
+		logger.Error("configure updater failed", "err", uerr)
+	}
 	defer func() {
 		backend.Shutdown(2 * time.Second)
 		_ = st.Close()
@@ -183,6 +206,11 @@ func main() {
 	})
 
 	backend.SetHost(&wailsHost{app: app, win: mainWin})
+	backend.StartUpdateScheduler()
+
+	mainWin.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
+		backend.SyncTaskbarUpdateDot()
+	})
 
 	mainWin.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
 		files := e.Context().DroppedFiles()
@@ -190,7 +218,7 @@ func main() {
 	})
 
 	mainWin.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if backend.HasUnsavedChanges() {
+		if !backend.IsUpdateInstalling() && backend.HasUnsavedChanges() {
 			e.Cancel()
 			app.Event.Emit("app:confirm-close", true)
 		}

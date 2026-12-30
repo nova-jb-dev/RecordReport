@@ -2,11 +2,11 @@
 
 ## Quick start
 
-1. Go to **Estate** and choose **Add domains**. Paste one per line, and pick the client they belong to.
-2. RecordReport checks SPF, DKIM and DMARC for each one, then puts it at a stage.
+1. Go to **Estate** (or choose **Check domains** on **Dashboard**). Choose **New client** to create a client with its **DNS Host**, notes and domains in one step, choose **Add domains** to paste domains for an existing client, or choose **Import file** to bulk-import a CSV of clients and domains.
+2. RecordReport checks SPF, DKIM and DMARC for each domain, then puts it at a stage.
 3. Open any domain marked **Fix records** and follow the steps on its page.
-4. Once a month, save the DMARC reports from the reports mailbox and add them on the **Reports** screen, or choose **Upload reports** on **Estate** or a client page.
-5. Mark each sender as **Genuine** or **Not ours**. See **Marking senders** for what to choose.
+4. Once a month, save the DMARC reports from the reports mailbox and add them on the **Reports** screen (choose **View reports** on **Dashboard**, **Estate** or a client page to jump straight there).
+5. Mark each sender as **Genuine** or **Not ours**. See **Marking senders** for what to choose. If you need to share findings with a supplier or colleague, use the **Export report for supplier** bar at the bottom of **Reports**.
 6. When all five checks pass, the app gives you the next record to publish. Publish it, then choose **I've published it, check DNS**.
 
 RecordReport never changes DNS or opens a mailbox. You publish the records and add the files yourself.
@@ -53,7 +53,7 @@ In Outlook on the web:
 
 **Saving many emails at once.** In Outlook on the web, start a new email in its own window. Select the report emails and drag them into it, so they are added as attachments. Send it to the same reports mailbox, open it when it arrives, and choose **Download all**. Drop the zip file on the Reports screen.
 
-Drop the files on the **Reports** screen, or choose **Upload reports** on **Estate** or a client page. Adding the same report twice does no harm.
+Drop the files on the **Reports** screen (or choose **View reports** from **Dashboard**, **Estate** or a client page to open it). Adding the same report twice does no harm.
 
 ## Working through the reports
 
@@ -67,6 +67,8 @@ Do this once a month for each domain. Open **Reports**, then pick the domain in 
 4. **Read the checks.** They show what is stopping the domain from moving on.
 
 Then scroll down to **Who is sending as this domain** and mark every sender.
+
+**Sharing a report with a supplier.** At the bottom of **Reports**, use **Export report for supplier** to save a CSV file (**Export report (CSV)**) or copy a plain-text summary (**Copy summary**) showing days covered, senders, email counts, and SPF, DKIM and DMARC status. Use the **Standard / Detailed** switch beside the text to choose between a grouped summary matching the table on screen (**Standard**) or one row per source IP with reverse DNS (**Detailed**). Your choice is remembered across domains and restarts.
 
 ## Marking senders
 
@@ -200,9 +202,11 @@ You may be asked to confirm that the other domain belongs to the same client. DN
 
 **Estate** lists every domain under its client. Domains with no client are at the top.
 
-- Choose a client to see its notes, check all its domains, upload reports or add more.
+- Choose **New client** to add a client's name, **DNS Host**, notes and optional initial domains in one step. When **DNS Host** is filled in, it appears as **Provider** next to **Last checked** on the client's page and can be searched from **Estate**.
+- Choose **Import file** to bulk-import domains from a `.csv` or `.txt` file. Choose **Download template (.csv)** for a ready-made spreadsheet (`domain,client,dns_host,notes`) that automatically creates clients with their DNS host and notes and assigns each domain to them.
+- Choose a client to see its provider and notes, check all its domains, jump to **View reports**, or add more domains. Returning to **Estate** brings you back to where you scrolled.
 - Choose a domain to see its records, next step and history.
-- To move a domain to another client, open it and choose **Manage**. If you add a domain that already belongs to another client, it stays there and RecordReport offers **Move it here**.
+- To move a domain to another client, open it and choose **Manage**. If you add or import a domain that already belongs to another client, it stays there and RecordReport offers **Move it here**.
 
 ## If something isn't right
 
@@ -216,6 +220,9 @@ You may be asked to confirm that the other domain belongs to the same client. DN
 
 ## Your data
 
-Everything is stored on this computer. The app only goes online to look up DNS. If direct DNS is blocked, it uses Cloudflare or Google DNS instead, and they can see which names it looks up.
+Everything is stored on this computer. RecordReport only goes online for two things:
+
+- **DNS lookups** for the domains you check (and reverse DNS for source IPs in imported reports). If direct DNS is blocked, it uses Cloudflare or Google DNS instead, and they can see which names it looks up.
+- **Signed update checks** (on by default, at most once a day, or when you click **Check now** in **Settings**). RecordReport checks GitHub Releases sending only `User-Agent: RecordReport` with no user, client, domain or PC data. Every update is cryptographically signed and checked against keys built into the app before anything is downloaded or installed, and nothing is downloaded or installed without your click. You can turn off daily checks in **Settings → Updates**.
 
 Use **Back up** in **Settings** to save a copy. You can also switch between **Light**, **Dark** and **Match system** there. The backup contains client names and report data, so store it somewhere safe.

@@ -497,9 +497,9 @@ function buildMockPayload(xssMode) {
     ],
     dbPath: 'C:\\Users\\demo\\AppData\\Local\\RecordReport\\recordreport.db',
     appName: 'RecordReport',
-    appVersion: '0.1.0',
+    appVersion: '0.1.1',
     publisher: 'Brackley Dev',
-    appFooter: 'RecordReport 0.1.0, Brackley Dev',
+    appFooter: 'RecordReport 0.1.1, Brackley Dev',
   };
 
   return { dashboard, checkSummary, domainDetail, reports, settings };
@@ -718,6 +718,12 @@ async function setupPageWithMock(browser, { colorScheme, xssMode, viewport }) {
       renameSender: async () => mockData.reports,
       mergeSenders: async () => mockData.reports,
       splitSender: async () => mockData.reports,
+      exportDomainReportCSV: async (_id, detailed) =>
+        detailed ? '/tmp/dmarc-report-northgate-example-detailed.csv' : '/tmp/dmarc-report-northgate-example-standard.csv',
+      getDomainReportTextSummary: async (_id, detailed) =>
+        detailed
+          ? 'DMARC Report Summary - northgate.example (detailed)'
+          : 'DMARC Report Summary - northgate.example (standard)',
       getSettings: async () => ({ ...currentSettings, confirmedDestinations: [...confirmedDests] }),
       setAppearance: async (mode) => {
         currentSettings = { ...currentSettings, appearance: mode };
@@ -775,10 +781,9 @@ async function main() {
     const screens = [
       { hash: 'dashboard', expectText: '<img src=x onerror="window.__xss=1">xss.example' },
       { hash: 'estate', expectText: '<img src=x onerror="window.__xss=9">Line 1' },
-      { hash: 'check', expectText: '<img src=x onerror="window.__xss=4">Two SPF records found.' },
       { hash: 'domain', expectText: '<img src=x onerror="window.__xss=3">hostile note' },
       { hash: 'reports', expectText: '<img src=x onerror="window.__xss=5">postwing.example' },
-      { hash: 'settings', expectText: 'RecordReport 0.1.0, Brackley Dev' },
+      { hash: 'settings', expectText: 'RecordReport 0.1.1, Brackley Dev' },
       { hash: 'guide', expectText: 'Saving many emails at once.' },
     ];
     for (const sc of screens) {
@@ -832,11 +837,10 @@ async function main() {
     }
     await xssRun.context.close();
 
-    // 2. Capture clean sample-data screenshots of all 8 screens in light AND dark mode.
+    // 2. Capture clean sample-data screenshots of all 7 screens in light AND dark mode.
     if (process.env.SKIP_SCREENSHOTS !== '1') {
       const views = [
         { hash: 'dashboard', file: '01-dashboard' },
-        { hash: 'check', file: '02-check' },
         { hash: 'estate', file: '03-estate' },
         { hash: 'client', file: '04-client' },
         { hash: 'domain', file: '05-domain' },
@@ -928,7 +932,7 @@ async function main() {
             prepared = true;
             return { suggestion: { host: '_dmarc.zero-reports.example', value: 'v=DMARC1; p=quarantine', targetStage: 'quarantine', targetPolicy: 'quarantine' }, gate: baseDomain.gate };
           },
-          getSettings: async () => ({ stageDays: 30, reportDaysNeeded: 25, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '/tmp/test.db', appName: 'RecordReport', appVersion: '0.1.0', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.0, Brackley Dev' }),
+          getSettings: async () => ({ stageDays: 30, reportDaysNeeded: 25, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '/tmp/test.db', appName: 'RecordReport', appVersion: '0.1.1', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.1, Brackley Dev' }),
           onEvent: () => () => {},
         };
       });
@@ -977,7 +981,7 @@ async function main() {
             window.__emitEvent('reports:progress', { uploadId: 77, processedFiles: 1, totalFiles: 2, currentFile: 'rep-1.xml' });
             return { uploadId: 77, filesRead: 2, unreadFiles: 0, newReports: 2, duplicates: 0, failedCount: 0, cancelled: false, rdnsInProgress: false };
           },
-          getSettings: async () => ({ stageDays: 30, reportDaysNeeded: 25, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '/tmp/test.db', appName: 'RecordReport', appVersion: '0.1.0', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.0, Brackley Dev' }),
+          getSettings: async () => ({ stageDays: 30, reportDaysNeeded: 25, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '/tmp/test.db', appName: 'RecordReport', appVersion: '0.1.1', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.1, Brackley Dev' }),
           onEvent: (name, cb) => {
             (listeners[name] ||= []).push(cb);
             return () => {};
@@ -1034,7 +1038,7 @@ async function main() {
             pending = pending.filter((x) => x.policyDomain !== pd);
             return 0;
           },
-          getSettings: async () => ({ stageDays: 30, reportDaysNeeded: 25, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '/tmp/test.db', appName: 'RecordReport', appVersion: '0.1.0', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.0, Brackley Dev' }),
+          getSettings: async () => ({ stageDays: 30, reportDaysNeeded: 25, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '/tmp/test.db', appName: 'RecordReport', appVersion: '0.1.1', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.1, Brackley Dev' }),
           onEvent: () => () => {},
         };
       });
@@ -1043,7 +1047,7 @@ async function main() {
       await j10Page.getByText('stray-one.example').first().waitFor();
       await j10Page.getByText('Closing the app drops unsaved reports for unknown domains.').waitFor();
       await j10Page.getByRole('link', { name: 'Settings' }).click();
-      await j10Page.getByText('RecordReport 0.1.0, Brackley Dev').waitFor();
+      await j10Page.getByText('RecordReport 0.1.1, Brackley Dev').waitFor();
       await j10Page.getByRole('link', { name: 'Reports' }).click();
       await j10Page.getByText('stray-one.example').first().waitFor();
       await j10Page.getByRole('button', { name: 'Add report files' }).click();
@@ -1129,8 +1133,8 @@ async function main() {
       });
       await d1Run.page.goto(`${url}/#dashboard`, { waitUntil: 'networkidle' });
       const navLinks = await d1Run.page.locator('nav a').allInnerTexts();
-      if (navLinks.length !== 4 || navLinks.some((t) => t.includes('Settings'))) {
-        throw new Error(`D1 expected 4 nav items without Settings, got: ${JSON.stringify(navLinks)}`);
+      if (navLinks.length !== 3 || navLinks.some((t) => t.includes('Settings') || t.trim() === 'Check')) {
+        throw new Error(`D1 expected 3 nav items (Dashboard, Estate, Reports), got: ${JSON.stringify(navLinks)}`);
       }
       const settingsBtn = d1Run.page.locator('.foot .foot-settings');
       await settingsBtn.waitFor();
@@ -1234,11 +1238,9 @@ async function main() {
       await m5Page.getByRole('button', { name: 'Confirm remove' }).click();
       await m5Page.getByRole('heading', { name: 'Estate' }).waitFor();
       await m5Page.getByText('Removed northgate.example').waitFor();
-      await m5Page.getByRole('link', { name: 'Check' }).click();
-      await m5Page.getByLabel('Domains to check').fill('northgate.example');
-      await m5Page.getByRole('button', { name: 'Check these domains' }).click();
-      await m5Page.getByText('1 pass, 0 fail').waitFor();
-      await m5Page.getByRole('link', { name: 'Estate' }).click();
+      await m5Page.getByRole('button', { name: 'Add domains' }).click();
+      await m5Page.locator('#add-domains-form textarea').fill('northgate.example');
+      await m5Page.getByRole('button', { name: 'Add and check' }).click();
       await m5Page.getByRole('link', { name: /northgate\.example/ }).click();
       await m5Page.getByRole('heading', { name: 'northgate.example' }).waitFor();
       await m5Page.getByRole('link', { name: 'Reports' }).click();
@@ -1355,12 +1357,12 @@ async function main() {
         await run.page.getByLabel('Stage').selectOption('');
 
         // N1 filter by note + scroll persistence across Domain round-trip.
-        await run.page.getByLabel('Search clients, domains or notes').fill('school holidays');
+        await run.page.getByLabel('Search clients, domains, DNS hosts or notes').fill('school holidays');
         await run.page.getByText('fernhill.example').waitFor();
         if ((await run.page.getByText('harbourdental.example').count()) !== 0) {
           throw new Error('N1/N7 client note search failed to narrow results');
         }
-        await run.page.getByLabel('Search clients, domains or notes').fill('');
+        await run.page.getByLabel('Search clients, domains, DNS hosts or notes').fill('');
         await run.page.getByRole('link', { name: /Northgate Motors/ }).click();
 
         // N2: Client page trail + failing-first open + Estate stays highlighted.
@@ -1482,6 +1484,22 @@ async function main() {
         await run.page.getByRole('heading', { name: /Reports for/ }).waitFor();
         await verifySwitcher('Reports for ');
 
+        // Stage 3: Verify Reports bottom supplier export pill switch (Standard/Detailed + persistence + CSV + Copy summary).
+        const detailSwitch = run.page.getByRole('switch', { name: 'Detailed export (split by source IP)' });
+        if ((await detailSwitch.getAttribute('aria-checked')) !== 'false') {
+          throw new Error('Supplier export switch should default to Standard (false)');
+        }
+        await detailSwitch.click();
+        await run.page.getByText('Detailed: broken down by every source IP').waitFor();
+        await run.page.reload({ waitUntil: 'networkidle' });
+        if ((await run.page.getByRole('switch', { name: 'Detailed export (split by source IP)' }).getAttribute('aria-checked')) !== 'true') {
+          throw new Error('Supplier export switch did not persist Detailed across reload');
+        }
+        await run.page.getByRole('switch', { name: 'Detailed export (split by source IP)' }).click();
+        await run.page.getByRole('button', { name: 'Export report (CSV)' }).click();
+        await run.page.getByText('Report exported').waitFor();
+        await run.page.getByRole('button', { name: 'Copy summary' }).waitFor();
+
         // N8: Appearance switches immediately & persists across reload before first paint + titlebar note.
         await run.page.getByRole('link', { name: 'Settings' }).click();
         await run.page.getByText('The window title bar updates on next start.').waitFor();
@@ -1512,6 +1530,10 @@ async function main() {
         await run.page.getByText('You have unsaved changes.').waitFor();
         await run.page.getByRole('button', { name: 'Discard changes' }).click();
         await run.page.getByRole('heading', { name: 'User guide' }).waitFor();
+        await run.page.waitForFunction(() => {
+          const imgs = Array.from(document.querySelectorAll('.g article img'));
+          return imgs.length === 8 && imgs.every((i) => i.complete && i.naturalWidth > 0);
+        });
 
         // R4 + scroll highlight: verify all 8 annotated PNGs loaded under strict CSP, TOC highlights on scroll, no horizontal overflow.
         const guideCheck = await run.page.evaluate(() => {
@@ -1582,25 +1604,27 @@ async function main() {
       const ctx = await browser.newContext({ viewport: { width: 1180, height: 760 } });
       const page = await ctx.newPage();
       await page.addInitScript(() => {
-        const c1 = { id: 1, name: 'Unassigned', notes: '', isSystem: true, domainCount: 1 };
-        const c2 = { id: 2, name: 'Northgate Motors', notes: '', isSystem: false, domainCount: 1 };
-        const c3 = { id: 3, name: 'Harbour Dental', notes: '', isSystem: false, domainCount: 0 };
+        const c1 = { id: 1, name: 'Unassigned', dnsHost: '', notes: '', isSystem: true, domainCount: 1 };
+        const c2 = { id: 2, name: 'Northgate Motors', dnsHost: 'Cloudflare', notes: '', isSystem: false, domainCount: 1 };
+        const c3 = { id: 3, name: 'Harbour Dental', dnsHost: '', notes: '', isSystem: false, domainCount: 0 };
+        const clientList = [c1, c2, c3];
+        let nextClientId = 4;
         let doms = [{ id: 10, clientId: 2, clientName: 'Northgate Motors', fqdn: 'northgate.example' }];
         let unknown = [
           { policyDomain: 'new-one.example', reportCount: 2 },
           { policyDomain: 'new-two.example', reportCount: 3 },
         ];
-        const summaries = [];
+        let summaries = [];
         window.__RECORDREPORT_MOCK_API__ = {
           getDashboard: async () => ({
-            clients: [c1, c2, c3], domains: [], needsDoing: [],
+            clients: [...clientList], domains: [], needsDoing: [],
             stageCounts: { fixRecords: 0, monitor: doms.length, quarantine: 0, reject: 0, total: doms.length },
             overdueCount: 0, dueSoonCount: 0, fixCount: 0, needsDoingCount: 0, idleCount: doms.length, emptyFirstRun: false,
           }),
           getEstate: async () => ({
-            clients: [c1, c2, c3],
-            groups: [c2, c3].map((c) => ({
-              id: c.id, name: c.name, notes: '', isSystem: false,
+            clients: [...clientList],
+            groups: clientList.filter((c) => !c.isSystem).map((c) => ({
+              id: c.id, name: c.name, dnsHost: c.dnsHost || '', notes: c.notes || '', isSystem: false,
               domainCount: doms.filter((d) => d.clientId === c.id).length, fixCount: 0,
               domains: doms.filter((d) => d.clientId === c.id).map((d) => ({
                 id: d.id, clientId: d.clientId, clientName: c.name, fqdn: d.fqdn,
@@ -1608,12 +1632,12 @@ async function main() {
               })),
             })),
             stageCounts: { fixRecords: 0, monitor: doms.length, quarantine: 0, reject: 0, total: doms.length },
-            totalClients: 2, totalDomains: doms.length, fixCount: 0, overdueCount: 0,
+            totalClients: clientList.filter((c) => !c.isSystem).length, totalDomains: doms.length, fixCount: 0, overdueCount: 0,
           }),
           getClient: async (id) => {
-            const c = [c1, c2, c3].find((x) => x.id === id) || c3;
+            const c = clientList.find((x) => x.id === id) || c3;
             return {
-              id: c.id, name: c.name, notes: '', isSystem: c.isSystem,
+              id: c.id, name: c.name, dnsHost: c.dnsHost || '', notes: c.notes || '', isSystem: c.isSystem,
               domainCount: doms.filter((d) => d.clientId === c.id).length, fixCount: 0,
               domains: doms.filter((d) => d.clientId === c.id).map((d) => ({
                 domainId: d.id, fqdn: d.fqdn, currentStage: 'monitor', stageLabel: 'Monitor',
@@ -1621,14 +1645,61 @@ async function main() {
               })),
             };
           },
+          createClient: async (name, notes, dnsHost = '') => {
+            const nc = { id: nextClientId++, name, notes, dnsHost, isSystem: false, domainCount: 0 };
+            clientList.push(nc);
+            return nc;
+          },
+          updateClient: async (id, name, notes, dnsHost = '') => {
+            const c = clientList.find((x) => x.id === id);
+            if (c) {
+              c.name = name;
+              c.notes = notes;
+              c.dnsHost = dnsHost;
+            }
+            return c;
+          },
+          saveDomainImportTemplate: async () => '/tmp/recordreport-domains-template.csv',
+          openDomainImportFile: async () => ({
+            fileName: 'bulk.csv',
+            structured: true,
+            rows: [
+              { fqdn: 'imported-a.example', clientName: 'Imported Logistics', dnsHost: 'Route 53', notes: 'Friday window' },
+              { fqdn: 'imported-b.example', clientName: '', dnsHost: '', notes: '' },
+            ],
+            newClients: [
+              { name: 'Imported Logistics', dnsHost: 'Route 53', notes: 'Friday window', domainCount: 1, isNew: true },
+            ],
+            existingClients: [],
+            unassignedCount: 1,
+            duplicatesCount: 0,
+            rejected: [],
+          }),
+          importDomainsFromFile: async (req) => {
+            window.__importFileReqs = window.__importFileReqs || [];
+            window.__importFileReqs.push(req);
+            const nc = { id: nextClientId++, name: 'Imported Logistics', dnsHost: 'Route 53', notes: 'Friday window', isSystem: false, domainCount: 1 };
+            clientList.push(nc);
+            doms.push({ id: 90, clientId: nc.id, clientName: nc.name, fqdn: 'imported-a.example' });
+            return {
+              total: req.rows.length, passCount: req.rows.length, notesCount: 0, failCount: 0, errorCount: 0, updatingCount: 0,
+              dnsRoute: 'direct', cachedWarning: false, cancelled: false,
+              results: req.rows.map((r, i) => ({
+                domainId: 90 + i, fqdn: r.fqdn, clientId: nc.id, clientName: nc.name,
+                overallStatus: 'pass', spfStatus: 'ok', dkimStatus: 'ok', dmarcStatus: 'ok', currentStage: 'monitor', stageLabel: 'Monitor', findings: [],
+              })),
+            };
+          },
           startBulkCheck: async (req) => {
             window.__bulkCheckReqs = window.__bulkCheckReqs || [];
             window.__bulkCheckReqs.push(req);
+            const isNorthgateConflict = String(req.rawInput || '').includes('northgate.example') && req.clientId > 1 && req.clientId !== 2;
             return {
               total: 1, passCount: 1, notesCount: 0, failCount: 0, errorCount: 0, updatingCount: 0, dnsRoute: 'direct', cachedWarning: false, cancelled: false,
               results: [{
-                domainId: 10, fqdn: 'northgate.example', clientId: 2, clientName: 'Northgate Motors',
-                alreadyInOtherClient: req.clientId > 1 && req.clientId !== 2,
+                domainId: 10, fqdn: isNorthgateConflict ? 'northgate.example' : String(req.rawInput || 'alpha.example').split(/\s+/)[0],
+                clientId: isNorthgateConflict ? 2 : req.clientId, clientName: isNorthgateConflict ? 'Northgate Motors' : '',
+                alreadyInOtherClient: isNorthgateConflict,
                 overallStatus: 'pass', spfStatus: 'ok', dkimStatus: 'ok', dmarcStatus: 'ok', currentStage: 'monitor', stageLabel: 'Monitor', findings: [],
               }],
             };
@@ -1638,8 +1709,9 @@ async function main() {
             doms = doms.map((d) => (dids.includes(d.id) ? { ...d, clientId: cid, clientName: target.name } : d));
           },
           pickAndImportReports: async () => {
+            const nextUploadId = summaries.length + 1;
             const sum = {
-              uploadId: 1, filesRead: 2, unreadFiles: 0, newReports: 4, duplicates: 0, skippedCount: 0, failedCount: 0, cancelled: false,
+              uploadId: nextUploadId, filesRead: 2, unreadFiles: 0, newReports: 4, duplicates: 0, skippedCount: 0, failedCount: 0, cancelled: false,
               filedByDomain: [
                 { domainId: 10, domainFqdn: 'northgate.example', newCount: 2, dupCount: 0 },
                 { domainId: 11, domainFqdn: 'northgate-vans.example', newCount: 2, dupCount: 0 },
@@ -1649,6 +1721,9 @@ async function main() {
             };
             summaries.push(sum);
             return sum;
+          },
+          dismissUploadSummary: async (uid) => {
+            summaries = summaries.filter((s) => s.uploadId !== uid);
           },
           getUploadState: async () => ({ inProgress: false, summaries: [...summaries] }),
           getPendingUnknownDomains: async () => [...unknown],
@@ -1682,7 +1757,7 @@ async function main() {
               rdnsInProgress: false, pendingUnknownDomains: [...unknown],
             };
           },
-          getSettings: async () => ({ appearance: 'system', stageDays: 30, reportDaysNeeded: 25, reportWindowDays: 30, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '', appName: 'RecordReport', appVersion: '0.1.0', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.0, Brackley Dev' }),
+          getSettings: async () => ({ appearance: 'system', stageDays: 30, reportDaysNeeded: 25, reportWindowDays: 30, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '', appName: 'RecordReport', appVersion: '0.1.1', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.1, Brackley Dev' }),
           getLatestCheckSummary: async () => ({ total: 0, results: [] }),
           setHasUnsavedChanges: async () => {},
           onEvent: () => () => {},
@@ -1705,11 +1780,26 @@ async function main() {
         throw new Error(`Add domains submitted wrong clientId: ${JSON.stringify(bulkReqs)}`);
       }
 
-      await page.getByRole('link', { name: /Harbour Dental/ }).click();
-      await page.getByRole('button', { name: 'Upload reports' }).click();
+      // Navigation checks: Check tab removed, Dashboard Check domains -> Estate, View reports -> Reports.
+      const navLinks = await page.locator('aside nav a').allInnerTexts();
+      if (navLinks.some((t) => t.trim() === 'Check')) {
+        throw new Error(`Check tab should be removed from sidebar, found: ${JSON.stringify(navLinks)}`);
+      }
+      await page.goto(`${url}/#dashboard`, { waitUntil: 'networkidle' });
+      await page.getByRole('button', { name: 'Check domains' }).click();
+      await page.getByRole('heading', { name: 'Estate' }).waitFor();
+
+      await page.goto(`${url}/#dashboard`, { waitUntil: 'networkidle' });
+      await page.getByRole('button', { name: 'View reports' }).click();
+      await page.getByRole('heading', { name: /Reports for/ }).waitFor();
+
+      // Upload reports twice on Reports -> summaries appear on Reports, NOT on Estate or Client.
+      await page.getByRole('button', { name: 'Add report files' }).click();
       await page.getByText('northgate-vans.example: 2 new, 0 duplicate(s)').waitFor();
+      await page.getByRole('button', { name: 'Add report files' }).click();
+      await page.getByRole('button', { name: 'Dismiss all' }).waitFor();
       const cardTop = await page.evaluate(() => {
-        const top = document.querySelector('.card-top');
+        const top = document.querySelector('.panel .card-top');
         if (!top) return null;
         const h = top.querySelector('h2')?.getBoundingClientRect();
         const b = top.querySelector('button')?.getBoundingClientRect();
@@ -1718,22 +1808,63 @@ async function main() {
       if (!cardTop || Math.abs(cardTop.hTop - cardTop.bTop) > 10 || cardTop.bLeft <= cardTop.hRight) {
         throw new Error(`Upload summary Dismiss not aligned right on heading row: ${JSON.stringify(cardTop)}`);
       }
-      if ((await page.getByLabel('Client for added domains').inputValue()) !== '3') {
-        throw new Error('N11 Client page unknown-domain selector did not default to Harbour Dental (3)');
-      }
-      await page.getByRole('button', { name: 'Add all (2)' }).click();
-      await page.getByText('new-one.example: 2 new, 0 duplicate(s)').waitFor();
-      await page.getByText('new-two.example: 3 new, 0 duplicate(s)').waitFor();
-      await page.locator('details.res').getByText('new-one.example', { exact: true }).waitFor();
-      await page.locator('details.res').getByText('new-two.example', { exact: true }).waitFor();
 
-      // Check screen "Move it here" when domain belongs to another client.
-      await page.getByRole('link', { name: 'Check' }).click();
-      await page.getByLabel('Assign new domains to client').selectOption('3');
-      await page.getByLabel('Domains to check').fill('northgate.example');
-      await page.getByRole('button', { name: 'Check these domains' }).click();
+      // Swap back to Estate and Client: upload summaries must NOT appear there.
+      await page.getByRole('link', { name: 'Estate' }).click();
+      await page.getByRole('heading', { name: 'Estate' }).waitFor();
+      if ((await page.getByText(/Upload summary/).count()) > 0) {
+        throw new Error('Upload summaries leaked onto Estate screen');
+      }
+      await page.getByRole('link', { name: /Harbour Dental/ }).click();
+      await page.getByRole('heading', { name: 'Harbour Dental' }).waitFor();
+      if ((await page.getByText(/Upload summary/).count()) > 0) {
+        throw new Error('Upload summaries leaked onto Client screen');
+      }
+      // Client View reports button routes back to Reports, where summaries are still available and Dismiss all works.
+      await page.getByRole('button', { name: 'View reports' }).click();
+      await page.getByRole('heading', { name: /Reports for/ }).waitFor();
+      await page.getByRole('button', { name: 'Add all (2)' }).click();
+      await page.getByText('new-one.example: 2 new, 0 duplicate(s)').first().waitFor();
+      await page.getByText('new-two.example: 3 new, 0 duplicate(s)').first().waitFor();
+      await page.getByRole('button', { name: 'Dismiss all' }).click();
+      if ((await page.getByText(/Upload summary/).count()) > 0) {
+        throw new Error('Dismiss all did not clear upload summaries');
+      }
+
+      // Add domains modal "Move it here" when domain belongs to another client.
+      await page.getByRole('link', { name: 'Estate' }).click();
+      await page.getByRole('button', { name: 'Add domains' }).click();
+      await page.locator('#add-domains-form select').selectOption('3');
+      await page.locator('#add-domains-form textarea').fill('northgate.example');
+      await page.getByRole('button', { name: 'Add and check' }).click();
       await page.getByRole('button', { name: /Move it here/ }).click();
       await page.getByText('Moved northgate.example to Harbour Dental').waitFor();
+      await page.getByRole('button', { name: 'Cancel' }).click();
+
+      // Stage 2: New client modal with DNS Host + Notes + optional Domains in one step, then verify Provider on Client page.
+      await page.getByRole('button', { name: 'New client' }).click();
+      const newClientForm = page.locator('#estate-new-client-form');
+      await newClientForm.locator('input[required]').fill('Apex Joinery');
+      await newClientForm.getByLabel('DNS Host').fill('Fasthosts');
+      await newClientForm.getByLabel('Notes').fill('Main office DNS');
+      await newClientForm.getByLabel('Domains (optional)').fill('apex.example');
+      await page.getByRole('button', { name: 'Create & check domains' }).click();
+      await page.getByRole('link', { name: /Apex Joinery/ }).waitFor();
+      await page.getByText('Provider: Fasthosts').waitFor();
+      await page.getByRole('link', { name: /Apex Joinery/ }).click();
+      await page.getByRole('heading', { name: 'Apex Joinery' }).waitFor();
+      await page.getByText('Provider: Fasthosts').waitFor();
+
+      // Stage 2: Estate Import file modal (Download template + Choose file + Preview + Import and check).
+      await page.getByRole('button', { name: 'Estate' }).click();
+      await page.getByRole('button', { name: 'Import file' }).click();
+      await page.getByRole('button', { name: 'Download template (.csv)' }).click();
+      await page.getByText('Template saved').waitFor();
+      await page.getByRole('button', { name: 'Choose file (.csv or .txt)' }).click();
+      await page.getByText('New clients to create (1):').waitFor();
+      await page.getByText('Provider: Route 53').waitFor();
+      await page.getByRole('button', { name: 'Import and check' }).click();
+      await page.getByRole('link', { name: /Imported Logistics/ }).waitFor();
       await ctx.close();
     }
 
@@ -1768,11 +1899,25 @@ async function main() {
             stageCounts: { fixRecords: 0, monitor: 2000, quarantine: 0, reject: 0, total: 2000 },
             overdueCount: 0, dueSoonCount: 0, fixCount: 0, needsDoingCount: 0, idleCount: 2000, emptyFirstRun: false,
           }),
-          getEstate: async () => ({
-            clients, groups, stageCounts: { fixRecords: 0, monitor: 2000, quarantine: 0, reject: 0, total: 2000 },
-            totalClients: 200, totalDomains: 2000, fixCount: 0, overdueCount: 0,
-          }),
-          getSettings: async () => ({ appearance: 'system', stageDays: 30, reportDaysNeeded: 25, reportWindowDays: 30, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '', appName: 'RecordReport', appVersion: '0.1.0', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.0, Brackley Dev' }),
+          getEstate: async () => {
+            await new Promise((r) => setTimeout(r, 40));
+            return {
+              clients, groups, stageCounts: { fixRecords: 0, monitor: 2000, quarantine: 0, reject: 0, total: 2000 },
+              totalClients: 200, totalDomains: 2000, fixCount: 0, overdueCount: 0,
+            };
+          },
+          getClient: async (id) => {
+            const grp = groups.find((g) => g.id === id) || groups[0];
+            return {
+              id: grp.id, name: grp.name, notes: grp.notes, isSystem: false,
+              domainCount: grp.domainCount, fixCount: 0,
+              domains: grp.domains.map((d) => ({
+                domainId: d.id, fqdn: d.fqdn, currentStage: 'monitor', stageLabel: 'Monitor',
+                overallStatus: 'pass', spfStatus: 'ok', dkimStatus: 'ok', dmarcStatus: 'ok', findings: [],
+              })),
+            };
+          },
+          getSettings: async () => ({ appearance: 'system', stageDays: 30, reportDaysNeeded: 25, reportWindowDays: 30, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '', appName: 'RecordReport', appVersion: '0.1.1', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.1, Brackley Dev' }),
           getLatestCheckSummary: async () => ({ total: 0, results: [] }),
           setHasUnsavedChanges: async () => {},
           onEvent: () => () => {},
@@ -1789,7 +1934,113 @@ async function main() {
       const xss = await page.evaluate(() => window.__xss);
       if (xss !== undefined) throw new Error(`Scale XSS executed: ${xss}`);
       if (renderMs > 5000) throw new Error(`Estate 2000 domains render too slow: ${renderMs}ms`);
+
+      // Scroll Estate down, open a Client, click back to Estate -> scroll position restores after async load.
+      await page.evaluate(() => {
+        const m = document.getElementById('main');
+        if (m) m.scrollTop = 1200;
+      });
+      await page.getByRole('link', { name: /Client 020/ }).click();
+      await page.getByRole('heading', { name: 'Client 020' }).waitFor();
+      await page.getByRole('button', { name: 'Estate' }).click();
+      await page.getByText('2000 domains across 200 clients.').waitFor();
+      await page.waitForFunction(() => (document.getElementById('main')?.scrollTop ?? 0) >= 1100);
       await ctx.close();
+    }
+
+    // 10. Stage 4 Signed Self-Update banner + Settings recovery + portable vs installed flow.
+    {
+      for (const canSelfUpdate of [true, false]) {
+        const ctx = await browser.newContext({ viewport: { width: 1180, height: 760 }, colorScheme: 'dark' });
+        const page = await ctx.newPage();
+        await page.addInitScript((installed) => {
+          const listeners = {};
+          let upd = {
+            currentVersion: '0.1.1',
+            availableVersion: '0.2.0',
+            releasePageUrl: 'https://github.com/nova-jb-dev/RecordReport/releases/tag/v0.2.0',
+            canSelfUpdate: installed,
+            checkDaily: true,
+            status: 'available',
+            downloadPercent: 0,
+            bannerDismissed: false,
+            hasWaitingUpdate: true,
+            lastCheckedAt: '2026-12-29T10:00:00Z',
+            lastResult: 'Version 0.2.0 is available.',
+            error: '',
+          };
+          const emit = (name, data) => {
+            for (const fn of listeners[name] || []) fn(data);
+          };
+          window.__RECORDREPORT_MOCK_API__ = {
+            getDashboard: async () => ({
+              clients: [{ id: 1, name: 'Unassigned', notes: '', isSystem: true, domainCount: 0 }],
+              domains: [], needsDoing: [],
+              stageCounts: { fixRecords: 0, monitor: 0, quarantine: 0, reject: 0, total: 0 },
+              overdueCount: 0, dueSoonCount: 0, fixCount: 0, needsDoingCount: 0, idleCount: 0, emptyFirstRun: true,
+            }),
+            getSettings: async () => ({
+              appearance: 'dark', stageDays: 30, reportDaysNeeded: 25, reportWindowDays: 30,
+              passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3,
+              usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct',
+              confirmedDestinations: [], dbPath: '', appName: 'RecordReport', appVersion: '0.1.1',
+              publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.1, Brackley Dev',
+            }),
+            getUpdateState: async () => ({ ...upd }),
+            setCheckUpdatesDaily: async (enabled) => {
+              upd = { ...upd, checkDaily: enabled };
+              emit('app:update-state', { ...upd });
+              return { ...upd };
+            },
+            checkForUpdatesNow: async () => ({ ...upd }),
+            dismissUpdateBanner: async () => {
+              upd = { ...upd, bannerDismissed: true };
+              emit('app:update-state', { ...upd });
+              return { ...upd };
+            },
+            downloadUpdate: async () => {
+              upd = { ...upd, status: 'ready', downloadPercent: 100, bannerDismissed: false };
+              emit('app:update-state', { ...upd });
+              return { ...upd };
+            },
+            installUpdate: async () => {
+              window.__installedUpdate = true;
+            },
+            openUpdateReleasePage: async () => {
+              window.__openedReleasePage = true;
+            },
+            setHasUnsavedChanges: async () => {},
+            onEvent: (name, fn) => {
+              listeners[name] = listeners[name] || [];
+              listeners[name].push(fn);
+              return () => {};
+            },
+          };
+        }, canSelfUpdate);
+
+        await page.goto(`${url}/#dashboard`, { waitUntil: 'networkidle' });
+        await page.locator('.update-banner').getByText('Update available: Version 0.2.0').waitFor();
+        if (canSelfUpdate) {
+          await page.locator('.update-banner').getByRole('button', { name: 'Download update' }).waitFor();
+          // Dismiss with Later -> banner hides, Settings still shows the waiting update so user can get back to it.
+          await page.locator('.update-banner').getByRole('button', { name: 'Later' }).click();
+          if ((await page.locator('.update-banner').count()) !== 0) {
+            throw new Error('Update banner did not hide after clicking Later');
+          }
+          await page.getByRole('link', { name: 'Settings' }).click();
+          await page.getByText('Version 0.2.0 is available.').first().waitFor();
+          await page.getByRole('button', { name: 'Download update' }).click();
+          await page.locator('.update-banner').getByText('Version 0.2.0 is ready. RecordReport will close, update and open again.').waitFor();
+          await page.locator('.update-banner').getByRole('button', { name: 'Update and restart' }).click();
+          const installed = await page.evaluate(() => window.__installedUpdate);
+          if (!installed) throw new Error('Update and restart did not invoke installUpdate');
+        } else {
+          await page.locator('.update-banner').getByRole('button', { name: 'Go to download page' }).click();
+          const opened = await page.evaluate(() => window.__openedReleasePage);
+          if (!opened) throw new Error('Portable copy Go to download page did not invoke openUpdateReleasePage');
+        }
+        await ctx.close();
+      }
     }
 
     console.log('Playwright XSS, strict CSP, N1-N11 across 1920/1180/720px light/dark, 200c/2000d scale, and screenshots verified.');

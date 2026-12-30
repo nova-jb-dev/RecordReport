@@ -1,11 +1,14 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import AddDomainsModal from '../components/AddDomainsModal.svelte';
   import Icon from '../components/Icon.svelte';
+  import ImportDomainsModal from '../components/ImportDomainsModal.svelte';
   import Modal from '../components/Modal.svelte';
-  import ReportUploadArea from '../components/ReportUploadArea.svelte';
   import Tag from '../components/Tag.svelte';
-  import { errorMessage, getAPI, statusTagKind } from '../lib/api';
+  import { errorMessage, getAPI, statusTagKind, type CheckProgressEvent } from '../lib/api';
   import type {
+    CheckDomainResultDTO,
+    CheckSummaryDTO,
     EstateClientGroup,
     EstateData,
     EstateDomainItem,
@@ -18,6 +21,7 @@
     onFilterChange?: (next: { searchQuery: string; clientFilter: number; stageFilter: string }) => void;
     onNavigate: (view: string, id?: number) => void;
     onToast: (msg: string) => void;
+    onLoaded?: () => void;
   }
 
   let {
@@ -27,6 +31,7 @@
     onFilterChange,
     onNavigate,
     onToast,
+    onLoaded,
   }: Props = $props();
 
   let data = $state<EstateData | null>(null);
@@ -56,13 +61,46 @@
 
   let showNewClient = $state(false);
   let clientNameInput = $state('');
+  let clientDnsHostInput = $state('');
   let clientNotesInput = $state('');
+  let clientDomainsInput = $state('');
   let clientSaving = $state(false);
-  let newClientDirty = $derived(showNewClient && (clientNameInput !== '' || clientNotesInput !== ''));
+  let newClientChecking = $state(false);
+  let newClientProgress = $state<CheckProgressEvent | null>(null);
+  let newClientError = $state('');
+  let newClientCreatedId = $state(0);
+  let newClientCreatedName = $state('');
+  let newClientSummary = $state<CheckSummaryDTO | null>(null);
+  let newClientMovedIds = $state<Record<number, boolean>>({});
+  let newClientOtherResults = $derived.by(() =>
+    (newClientSummary?.results ?? []).filter(
+      (r) => r.alreadyInOtherClient && !newClientMovedIds[r.domainId],
+    ),
+  );
+  let newClientDirty = $derived(
+    showNewClient &&
+      !clientSaving &&
+      !newClientChecking &&
+      newClientSummary === null &&
+      (clientNameInput !== '' ||
+        clientDnsHostInput !== '' ||
+        clientNotesInput !== '' ||
+        clientDomainsInput !== ''),
+  );
 
   let showAddDomains = $state(false);
-  let uploadAreaRef = $state<ReturnType<typeof ReportUploadArea> | undefined>();
-  let uploading = $state(false);
+  let showImportDomains = $state(false);
+  let notifiedLoaded = false;
+
+  $effect(() => {
+    if (!showNewClient) return;
+    const off = getAPI().onEvent('check:progress', (payload) => {
+      if (newClientChecking) {
+        newClientProgress = payload as CheckProgressEvent;
+      }
+    });
+    return () => off();
+  });
 
   export async function refresh() {
     loading = true;
@@ -109,6 +147,7 @@
           const grp: EstateClientGroup = {
             id: c.id,
             name: c.name,
+            dnsHost: c.dnsHost ?? '',
             notes: c.notes,
             isSystem: c.isSystem,
             domainCount: doms.length,
@@ -136,6 +175,11 @@
       loadError = errorMessage(e);
     } finally {
       loading = false;
+      if (data && !notifiedLoaded) {
+        notifiedLoaded = true;
+        await tick();
+        onLoaded?.();
+      }
     }
   }
 
@@ -196,7 +240,9 @@
 
       const clientMatches =
         term !== '' &&
-        (grp.name.toLowerCase().includes(term) || grp.notes.toLowerCase().includes(term));
+        (grp.name.toLowerCase().includes(term) ||
+          (grp.dnsHost ?? '').toLowerCase().includes(term) ||
+          grp.notes.toLowerCase().includes(term));
 
       const visibleDomains = grp.domains.filter((d) => {
         if (selectedStage && d.currentStage !== selectedStage) return false;
@@ -225,24 +271,86 @@
     return `${name}: ${map[st] ?? st}`;
   }
 
-  function openNewClient() {
+  function resetNewClientState() {
     clientNameInput = '';
+    clientDnsHostInput = '';
     clientNotesInput = '';
+    clientDomainsInput = '';
+    clientSaving = false;
+    newClientChecking = false;
+    newClientProgress = null;
+    newClientError = '';
+    newClientCreatedId = 0;
+    newClientCreatedName = '';
+    newClientSummary = null;
+    newClientMovedIds = {};
+  }
+
+  function openNewClient() {
+    resetNewClientState();
     showNewClient = true;
   }
 
   async function saveNewClient(e: Event) {
     e.preventDefault();
+    if (clientSaving || newClientChecking) return;
     clientSaving = true;
+    newClientError = '';
+    newClientSummary = null;
+    newClientMovedIds = {};
+    newClientProgress = null;
     try {
-      await getAPI().createClient(clientNameInput, clientNotesInput);
-      onToast('Client added');
-      showNewClient = false;
+      const created = await getAPI().createClient(clientNameInput, clientNotesInput, clientDnsHostInput);
+      newClientCreatedId = created.id;
+      newClientCreatedName = created.name;
+      const rawDomains = clientDomainsInput.trim();
+      if (!rawDomains) {
+        onToast('Client added');
+        showNewClient = false;
+        resetNewClientState();
+        await refresh();
+        return;
+      }
+      clientSaving = false;
+      newClientChecking = true;
+      const res = await getAPI().startBulkCheck({ clientId: created.id, rawInput: rawDomains });
+      newClientSummary = res;
+      onToast(
+        res.cancelled
+          ? `Added ${created.name}; cancelled check (${res.results.length} of ${res.total} checked)`
+          : `Added ${created.name} and checked ${res.total} domain(s)`,
+      );
+      await refresh();
+      const hasConflicts = (res.results ?? []).some((r) => r.alreadyInOtherClient);
+      if (!hasConflicts && !res.cancelled) {
+        showNewClient = false;
+        resetNewClientState();
+      }
+    } catch (err) {
+      newClientError = errorMessage(err);
+      if (newClientCreatedId > 0) {
+        await refresh();
+      }
+    } finally {
+      clientSaving = false;
+      newClientChecking = false;
+    }
+  }
+
+  async function cancelNewClientCheck() {
+    await getAPI().cancelCheck();
+    onToast('Stopping check...');
+  }
+
+  async function moveNewClientConflict(row: CheckDomainResultDTO) {
+    if (!getAPI().moveDomainsToClient || newClientCreatedId <= 0) return;
+    try {
+      await getAPI().moveDomainsToClient!(newClientCreatedId, [row.domainId]);
+      newClientMovedIds = { ...newClientMovedIds, [row.domainId]: true };
+      onToast(`Moved ${row.fqdn} to ${newClientCreatedName}`);
       await refresh();
     } catch (err) {
       onToast(errorMessage(err));
-    } finally {
-      clientSaving = false;
     }
   }
 </script>
@@ -265,30 +373,17 @@
     </div>
     <div class="acts">
       <button class="b" type="button" onclick={openNewClient}>New client</button>
-      <button class="b" type="button" disabled={uploading} onclick={() => uploadAreaRef?.pickFiles()}>
-        Upload reports
-      </button>
+      <button class="b" type="button" onclick={() => onNavigate('reports')}>View reports</button>
+      <button class="b" type="button" onclick={() => (showImportDomains = true)}>Import file</button>
       <button class="b p" type="button" onclick={() => (showAddDomains = true)}>Add domains</button>
     </div>
   </div>
 
-  <ReportUploadArea
-    bind:this={uploadAreaRef}
-    bind:uploading
-    activeDomainId={0}
-    defaultClientId={selectedClient}
-    clients={data.clients}
-    showDropZone={false}
-    onNavigate={onNavigate}
-    onToast={onToast}
-    onRefreshNeeded={refresh}
-  />
-
   <div class="bar">
     <input
       type="search"
-      placeholder="Search clients, domains or notes"
-      aria-label="Search clients, domains or notes"
+      placeholder="Search clients, domains, DNS hosts or notes"
+      aria-label="Search clients, domains, DNS hosts or notes"
       value={q}
       oninput={(e) => updateFilters((e.currentTarget as HTMLInputElement).value, selectedClient, selectedStage)}
     />
@@ -340,7 +435,9 @@
                 <Icon name="go" />
               </a>
             </h2>
-            <span class="dim sm">{domainSummaryText(group.domainCount, group.fixCount)}</span>
+            <span class="dim sm">
+              {domainSummaryText(group.domainCount, group.fixCount)}{#if !group.isSystem && group.dnsHost}{' '}· Provider: {group.dnsHost}{/if}
+            </span>
           </div>
 
           {#if group.isSystem}
@@ -397,8 +494,7 @@
     title="New client"
     dirty={newClientDirty}
     onClose={() => {
-      clientNameInput = '';
-      clientNotesInput = '';
+      resetNewClientState();
       showNewClient = false;
     }}
   >
@@ -411,24 +507,107 @@
           maxlength="120"
           bind:value={clientNameInput}
           placeholder="Northgate Motors"
+          disabled={clientSaving || newClientChecking}
+        />
+      </label>
+      <label class="field">
+        <span class="sm"><b>DNS Host</b></span>
+        <input
+          type="text"
+          maxlength="120"
+          bind:value={clientDnsHostInput}
+          placeholder="Cloudflare, GoDaddy, 123-reg..."
+          disabled={clientSaving || newClientChecking}
         />
       </label>
       <label class="field">
         <span class="sm"><b>Notes</b></span>
         <textarea
-          rows="4"
+          rows="3"
           maxlength="500"
           bind:value={clientNotesInput}
-          placeholder="Who manages their DNS, change windows..."
+          placeholder="Change windows, contacts..."
+          disabled={clientSaving || newClientChecking}
         ></textarea>
         <span class="dim sm">Shown on the client's page and in Estate.</span>
       </label>
+      <label class="field">
+        <span class="sm"><b>Domains (optional)</b></span>
+        <textarea
+          rows="4"
+          spellcheck="false"
+          bind:value={clientDomainsInput}
+          placeholder="example.com"
+          disabled={clientSaving || newClientChecking}
+        ></textarea>
+        <span class="dim sm">One per line, or separated by commas. Added and checked when you save.</span>
+      </label>
+
+      {#if newClientError}
+        <div class="banner bad-box" role="alert">
+          <span>{newClientError}</span>
+        </div>
+      {/if}
+
+      {#if newClientChecking}
+        <div class="panel">
+          <p class="sm">
+            {newClientProgress
+              ? `${newClientProgress.completed} of ${newClientProgress.total}: ${newClientProgress.currentDomain}`
+              : 'Checking domains...'}
+          </p>
+          <progress
+            class="progress-bar"
+            max={100}
+            value={newClientProgress && newClientProgress.total > 0
+              ? Math.min(100, Math.round((newClientProgress.completed / newClientProgress.total) * 100))
+              : 0}
+          ></progress>
+        </div>
+      {/if}
+
+      {#if newClientSummary && newClientOtherResults.length > 0}
+        <div class="stack">
+          <p class="sm"><b>Already belonging to another client (left where they are):</b></p>
+          {#each newClientOtherResults as row}
+            <div class="banner">
+              <span class="sm">
+                <b>{row.fqdn}</b> is already under <b>{row.clientName}</b>.
+              </span>
+              <button class="b sm-btn" type="button" onclick={() => moveNewClientConflict(row)}>
+                Move it here
+              </button>
+            </div>
+          {/each}
+        </div>
+      {/if}
     </form>
     {#snippet footer(requestClose)}
-      <button class="b p" type="submit" form="estate-new-client-form" disabled={clientSaving}>
-        {clientSaving ? 'Saving...' : 'Save changes'}
-      </button>
-      <button class="b" type="button" onclick={requestClose}>Cancel</button>
+      {#if newClientSummary && newClientOtherResults.length > 0}
+        <button class="b p" type="button" onclick={requestClose}>Done</button>
+      {:else}
+        <button
+          class="b p"
+          type="submit"
+          form="estate-new-client-form"
+          disabled={clientSaving || newClientChecking}
+        >
+          {#if newClientChecking}
+            Checking...
+          {:else if clientSaving}
+            Saving...
+          {:else if clientDomainsInput.trim()}
+            Create &amp; check domains
+          {:else}
+            Save client
+          {/if}
+        </button>
+        {#if newClientChecking}
+          <button class="b danger" type="button" onclick={cancelNewClientCheck}>Cancel check</button>
+        {:else}
+          <button class="b" type="button" onclick={requestClose}>Cancel</button>
+        {/if}
+      {/if}
     {/snippet}
   </Modal>
 {/if}
@@ -438,6 +617,15 @@
   clients={data?.clients ?? []}
   initialClientId={selectedClient}
   onClose={() => (showAddDomains = false)}
+  onToast={onToast}
+  onCompleted={refresh}
+/>
+
+<ImportDomainsModal
+  open={showImportDomains}
+  clients={data?.clients ?? []}
+  initialClientId={selectedClient}
+  onClose={() => (showImportDomains = false)}
   onToast={onToast}
   onCompleted={refresh}
 />

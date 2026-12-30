@@ -8,10 +8,11 @@ import (
 	"github.com/nova-jb-dev/RecordReport/internal/store"
 )
 
-// ClientDTO represents a client group on Dashboard and Check.
+// ClientDTO represents a client group on Dashboard and Estate.
 type ClientDTO struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
+	DNSHost     string `json:"dnsHost"`
 	Notes       string `json:"notes"`
 	IsSystem    bool   `json:"isSystem"`
 	DomainCount int    `json:"domainCount"`
@@ -95,6 +96,7 @@ type EstateDomainItem struct {
 type EstateClientGroup struct {
 	ID          int64              `json:"id"`
 	Name        string             `json:"name"`
+	DNSHost     string             `json:"dnsHost"`
 	Notes       string             `json:"notes"`
 	IsSystem    bool               `json:"isSystem"`
 	DomainCount int                `json:"domainCount"`
@@ -136,6 +138,7 @@ type ClientDomainRowDTO struct {
 type ClientDetailDTO struct {
 	ID            int64                `json:"id"`
 	Name          string               `json:"name"`
+	DNSHost       string               `json:"dnsHost"`
 	Notes         string               `json:"notes"`
 	IsSystem      bool                 `json:"isSystem"`
 	DomainCount   int                  `json:"domainCount"`
@@ -151,19 +154,61 @@ type ParseDomainPreview struct {
 	Truncated bool              `json:"truncated,omitempty"`
 }
 
+// DomainImportRowDTO is one validated domain row from an imported CSV/TXT file.
+type DomainImportRowDTO struct {
+	FQDN                string `json:"fqdn"`
+	ClientName          string `json:"clientName"`
+	DNSHost             string `json:"dnsHost"`
+	Notes               string `json:"notes"`
+	AlreadyInClientName string `json:"alreadyInClientName,omitempty"`
+}
+
+// ImportClientPreviewDTO summarises a client that will be created or matched during file import.
+type ImportClientPreviewDTO struct {
+	ID              int64  `json:"id,omitempty"`
+	Name            string `json:"name"`
+	DNSHost         string `json:"dnsHost"`
+	Notes           string `json:"notes"`
+	DomainCount     int    `json:"domainCount"`
+	IsNew           bool   `json:"isNew"`
+	WillFillDNSHost bool   `json:"willFillDnsHost,omitempty"`
+	WillFillNotes   bool   `json:"willFillNotes,omitempty"`
+}
+
+// DomainImportPreviewDTO is returned by CheckService.OpenDomainImportFile before running DNS checks.
+type DomainImportPreviewDTO struct {
+	FileName        string                   `json:"fileName"`
+	Structured      bool                     `json:"structured"`
+	Rows            []DomainImportRowDTO     `json:"rows"`
+	NewClients      []ImportClientPreviewDTO `json:"newClients"`
+	ExistingClients []ImportClientPreviewDTO `json:"existingClients"`
+	UnassignedCount int                      `json:"unassignedCount"`
+	DuplicatesCount int                      `json:"duplicatesCount"`
+	Rejected        []domain.Rejected        `json:"rejected"`
+	Truncated       bool                     `json:"truncated,omitempty"`
+}
+
+// ImportDomainsFileRequest submits parsed file rows for client creation, domain assignment, and DNS checks.
+type ImportDomainsFileRequest struct {
+	FallbackClientID int64                `json:"fallbackClientId"`
+	Rows             []DomainImportRowDTO `json:"rows"`
+}
+
 // StartBulkCheckRequest starts checking one or many domains under a client.
 type StartBulkCheckRequest struct {
 	ClientID int64  `json:"clientId"`
 	RawInput string `json:"rawInput"`
 }
 
-// CheckDomainResultDTO summarises one domain's latest check outcome for the Check screen.
+// CheckDomainResultDTO summarises one domain's latest check outcome.
 type CheckDomainResultDTO struct {
 	DomainID             int64                `json:"domainId"`
 	FQDN                 string               `json:"fqdn"`
 	ClientID             int64                `json:"clientId"`
 	ClientName           string               `json:"clientName"`
 	AlreadyInOtherClient bool                 `json:"alreadyInOtherClient,omitempty"`
+	TargetClientID       int64                `json:"targetClientId,omitempty"`
+	TargetClientName     string               `json:"targetClientName,omitempty"`
 	OverallStatus        string               `json:"overallStatus"`
 	SPFStatus            string               `json:"spfStatus"`
 	DKIMStatus           string               `json:"dkimStatus"`

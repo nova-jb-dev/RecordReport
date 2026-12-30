@@ -15,10 +15,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
- * CreateClient adds a new named client group.
+ * CreateClient adds a new named client group with optional notes and DNS host.
  */
-export function CreateClient(name: string, notes: string): $CancellablePromise<$models.ClientDTO> {
-    return $Call.ByID(3795310424, name, notes).then(($result: any) => {
+export function CreateClient(name: string, notes: string, dnsHost: string): $CancellablePromise<$models.ClientDTO> {
+    return $Call.ByID(3795310424, name, notes, dnsHost).then(($result: any) => {
         return $$createType0($result);
     });
 }
@@ -66,10 +66,10 @@ export function GetEstate(): $CancellablePromise<$models.EstateData> {
 }
 
 /**
- * UpdateClient renames or updates notes for a non-system client.
+ * UpdateClient renames or updates notes and DNS host for a non-system client.
  */
-export function UpdateClient(id: number, name: string, notes: string): $CancellablePromise<$models.ClientDTO> {
-    return $Call.ByID(911139837, id, name, notes).then(($result: any) => {
+export function UpdateClient(id: number, name: string, notes: string, dnsHost: string): $CancellablePromise<$models.ClientDTO> {
+    return $Call.ByID(911139837, id, name, notes, dnsHost).then(($result: any) => {
         return $$createType0($result);
     });
 }

@@ -14,6 +14,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as store$0 from "../store/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as update$0 from "../update/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -27,10 +30,37 @@ export function BackupDatabase(): $CancellablePromise<string> {
 }
 
 /**
+ * CheckForUpdatesNow manually checks GitHub Releases for a signed update and reports plain-English errors.
+ */
+export function CheckForUpdatesNow(): $CancellablePromise<update$0.State> {
+    return $Call.ByID(3448180651).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * ConfirmCloseApp clears unsaved state after user confirmation and closes the main window.
  */
 export function ConfirmCloseApp(): $CancellablePromise<void> {
     return $Call.ByID(2585021357);
+}
+
+/**
+ * DismissUpdateBanner hides the top update banner for this session while keeping the taskbar dot and Settings access.
+ */
+export function DismissUpdateBanner(): $CancellablePromise<update$0.State> {
+    return $Call.ByID(2250153497).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
+ * DownloadUpdate begins downloading and SHA-256 verifying the signed Windows installer in the background.
+ */
+export function DownloadUpdate(): $CancellablePromise<update$0.State> {
+    return $Call.ByID(3905841371).then(($result: any) => {
+        return $$createType0($result);
+    });
 }
 
 /**
@@ -45,7 +75,7 @@ export function ExportCSV(): $CancellablePromise<string> {
  */
 export function GetSettings(): $CancellablePromise<$models.SettingsDTO> {
     return $Call.ByID(2497787275).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -57,11 +87,34 @@ export function GetThirdPartyNotices(): $CancellablePromise<string> {
 }
 
 /**
+ * GetUpdateState returns the current signed update status, version, last check info, and waiting update details.
+ */
+export function GetUpdateState(): $CancellablePromise<update$0.State> {
+    return $Call.ByID(3465025064).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
+ * InstallUpdate refuses if any work is busy/unsaved, re-verifies SHA-256, starts the silent installer, and closes the app.
+ */
+export function InstallUpdate(): $CancellablePromise<void> {
+    return $Call.ByID(195756064);
+}
+
+/**
+ * OpenUpdateReleasePage opens the validated GitHub release page ("What's new" / download page) in the default browser.
+ */
+export function OpenUpdateReleasePage(): $CancellablePromise<void> {
+    return $Call.ByID(504720427);
+}
+
+/**
  * RemoveConfirmedDestination deletes a confirmed shared-client or accepted third-party RUA destination.
  */
 export function RemoveConfirmedDestination(id: number): $CancellablePromise<$models.SettingsDTO> {
     return $Call.ByID(1162697389, id).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -70,7 +123,7 @@ export function RemoveConfirmedDestination(id: number): $CancellablePromise<$mod
  */
 export function RestoreConfirmedDestination(dest: store$0.ConfirmedDestination): $CancellablePromise<$models.SettingsDTO> {
     return $Call.ByID(1796757843, dest).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -86,7 +139,7 @@ export function RestoreDatabase(): $CancellablePromise<boolean> {
  */
 export function RestoreDefaultSettings(): $CancellablePromise<$models.SettingsDTO> {
     return $Call.ByID(2557344568).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -95,7 +148,7 @@ export function RestoreDefaultSettings(): $CancellablePromise<$models.SettingsDT
  */
 export function SaveSettings(req: $models.SettingsUpdateDTO): $CancellablePromise<$models.SettingsDTO> {
     return $Call.ByID(4252756210, req).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -104,6 +157,15 @@ export function SaveSettings(req: $models.SettingsUpdateDTO): $CancellablePromis
  */
 export function SetAppearance(mode: string): $CancellablePromise<$models.SettingsDTO> {
     return $Call.ByID(3923655064, mode).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
+ * SetCheckUpdatesDaily enables or disables the daily background update check.
+ */
+export function SetCheckUpdatesDaily(enabled: boolean): $CancellablePromise<update$0.State> {
+    return $Call.ByID(1233722457, enabled).then(($result: any) => {
         return $$createType0($result);
     });
 }
@@ -120,10 +182,11 @@ export function SetHasUnsavedChanges(dirty: boolean): $CancellablePromise<void> 
  */
 export function TestDNSRoute(): $CancellablePromise<$models.DNSRouteTestDTO> {
     return $Call.ByID(2636033166).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.SettingsDTO.createFrom;
-const $$createType1 = $models.DNSRouteTestDTO.createFrom;
+const $$createType0 = update$0.State.createFrom;
+const $$createType1 = $models.SettingsDTO.createFrom;
+const $$createType2 = $models.DNSRouteTestDTO.createFrom;

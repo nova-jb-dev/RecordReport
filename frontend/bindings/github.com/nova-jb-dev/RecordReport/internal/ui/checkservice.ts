@@ -40,6 +40,16 @@ export function GetLatestCheckSummary(): $CancellablePromise<$models.CheckSummar
 }
 
 /**
+ * ImportDomainsFromFile re-validates imported rows, creates any missing clients (with DNS host and notes),
+ * assigns new domains to their target clients, and runs authoritative DNS checks.
+ */
+export function ImportDomainsFromFile(req: $models.ImportDomainsFileRequest): $CancellablePromise<$models.CheckSummaryDTO> {
+    return $Call.ByID(2438060469, req).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * MoveDomainsToClient moves the listed domains to clientID.
  */
 export function MoveDomainsToClient(clientID: number, domainIDs: number[]): $CancellablePromise<void> {
@@ -47,11 +57,22 @@ export function MoveDomainsToClient(clientID: number, domainIDs: number[]): $Can
 }
 
 /**
+ * OpenDomainImportFile opens a native OS file dialog for a .csv or .txt domain file,
+ * parses structured client/dns_host/notes columns (or plain domain lists), and previews
+ * which clients will be created or matched against the local database.
+ */
+export function OpenDomainImportFile(): $CancellablePromise<$models.DomainImportPreviewDTO> {
+    return $Call.ByID(1880861756).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * OpenDomainListFile opens a native OS file dialog for a .txt or .csv domain list and parses it safely.
  */
 export function OpenDomainListFile(): $CancellablePromise<$models.ParseDomainPreview> {
     return $Call.ByID(2817397509).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -60,7 +81,7 @@ export function OpenDomainListFile(): $CancellablePromise<$models.ParseDomainPre
  */
 export function ParseDomainInput(raw: string): $CancellablePromise<$models.ParseDomainPreview> {
     return $Call.ByID(2143127678, raw).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -75,6 +96,14 @@ export function RecheckFailed(): $CancellablePromise<$models.CheckSummaryDTO> {
 }
 
 /**
+ * SaveDomainImportTemplate opens a native OS Save dialog and writes a ready-to-fill CSV template
+ * containing domain, client, dns_host, and notes columns.
+ */
+export function SaveDomainImportTemplate(): $CancellablePromise<string> {
+    return $Call.ByID(688215245);
+}
+
+/**
  * StartBulkCheck validates input, ensures domain rows exist under the chosen client (default Unassigned),
  * runs bulk authoritative DNS checks with live progress events, and saves outcomes.
  */
@@ -86,4 +115,5 @@ export function StartBulkCheck(req: $models.StartBulkCheckRequest): $Cancellable
 
 // Private type creation functions
 const $$createType0 = $models.CheckSummaryDTO.createFrom;
-const $$createType1 = $models.ParseDomainPreview.createFrom;
+const $$createType1 = $models.DomainImportPreviewDTO.createFrom;
+const $$createType2 = $models.ParseDomainPreview.createFrom;

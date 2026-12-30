@@ -3,7 +3,6 @@
   import DomainCheckRow from '../components/DomainCheckRow.svelte';
   import Icon from '../components/Icon.svelte';
   import Modal from '../components/Modal.svelte';
-  import ReportUploadArea from '../components/ReportUploadArea.svelte';
   import { errorMessage, getAPI, type CheckProgressEvent } from '../lib/api';
   import type {
     ClientDTO,
@@ -29,16 +28,19 @@
 
   let showEditModal = $state(false);
   let editName = $state('');
+  let editDnsHost = $state('');
   let editNotes = $state('');
   let savingClient = $state(false);
   let confirmDelete = $state(false);
   let editDirty = $derived(
-    showEditModal && Boolean(client) && (editName !== client!.name || editNotes !== client!.notes),
+    showEditModal &&
+      Boolean(client) &&
+      (editName !== client!.name ||
+        editDnsHost !== (client!.dnsHost ?? '') ||
+        editNotes !== client!.notes),
   );
 
   let showAddDomains = $state(false);
-  let uploadAreaRef = $state<ReturnType<typeof ReportUploadArea> | undefined>();
-  let uploading = $state(false);
 
   export async function refresh(targetId = clientId) {
     if (targetId <= 0) {
@@ -119,6 +121,7 @@
   function openEdit() {
     if (!client || client.isSystem) return;
     editName = client.name;
+    editDnsHost = client.dnsHost ?? '';
     editNotes = client.notes;
     confirmDelete = false;
     showEditModal = true;
@@ -129,7 +132,7 @@
     if (!client) return;
     savingClient = true;
     try {
-      await getAPI().updateClient(client.id, editName, editNotes);
+      await getAPI().updateClient(client.id, editName, editNotes, editDnsHost);
       showEditModal = false;
       onToast('Changes saved');
       await refresh(client.id);
@@ -179,7 +182,7 @@
     <div>
       <h1>{client.name}</h1>
       <p>
-        {domainCountSummary(client.domainCount, client.fixCount)}. {formatCheckedAt(client.lastCheckedAt)}
+        {domainCountSummary(client.domainCount, client.fixCount)}. {formatCheckedAt(client.lastCheckedAt)}{#if !client.isSystem && client.dnsHost}{' '}Provider: {client.dnsHost}{/if}
       </p>
     </div>
     <div class="acts">
@@ -187,9 +190,7 @@
         <button class="b" type="button" onclick={openEdit}>Edit client</button>
       {/if}
       <button class="b" type="button" onclick={() => (showAddDomains = true)}>Add domains</button>
-      <button class="b" type="button" disabled={uploading} onclick={() => uploadAreaRef?.pickFiles()}>
-        Upload reports
-      </button>
+      <button class="b" type="button" onclick={() => onNavigate('reports')}>View reports</button>
       <button
         class="b p"
         type="button"
@@ -221,18 +222,6 @@
       ></progress>
     </section>
   {/if}
-
-  <ReportUploadArea
-    bind:this={uploadAreaRef}
-    bind:uploading
-    activeDomainId={0}
-    defaultClientId={client.id}
-    clients={clients}
-    showDropZone={false}
-    onNavigate={onNavigate}
-    onToast={onToast}
-    onRefreshNeeded={() => refresh(clientId)}
-  />
 
   <section class="panel mb-20">
     <h2>Notes</h2>
@@ -282,6 +271,15 @@
       <label class="field">
         <span class="sm"><b>Client name</b></span>
         <input type="text" required maxlength="120" bind:value={editName} />
+      </label>
+      <label class="field">
+        <span class="sm"><b>DNS Host</b></span>
+        <input
+          type="text"
+          maxlength="120"
+          bind:value={editDnsHost}
+          placeholder="Cloudflare, GoDaddy, 123-reg..."
+        />
       </label>
       <label class="field">
         <span class="sm"><b>Notes</b></span>

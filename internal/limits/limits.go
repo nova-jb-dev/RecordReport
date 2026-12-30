@@ -47,4 +47,11 @@ const (
 	MaxRestoreDBBytes = 512 << 20 // 512 MiB
 	MaxLogFileBytes   = 5 << 20   // 5 MiB
 	MaxLogBackups     = 3
+
+	// Signed update limits.
+	MaxUpdateManifestBytes  = 64 << 10  // 64 KiB cap on release-signed.json
+	MaxUpdateInstallerBytes = 256 << 20 // 256 MiB cap on signed installer download
+	UpdateCheckTimeout      = 10 * time.Second
+	UpdateDownloadTimeout   = 5 * time.Minute
+	UpdateCheckInterval     = 24 * time.Hour
 )

@@ -106,7 +106,7 @@ func TestVersionAndIdentityConsistentAcrossAllArtifacts(t *testing.T) {
 		`!define INFO_PRODUCTNAME    "` + appinfo.Name + `"`,
 		`!define INFO_PRODUCTVERSION "` + appinfo.Version + `"`,
 		`!define WAILS_INSTALL_SCOPE     "user"`,
-		`OutFile "..\..\..\bin\${INFO_PROJECTNAME}-${INFO_PRODUCTVERSION}-setup.exe"`,
+		`OutFile "..\..\..\bin\${INFO_PROJECTNAME}-Setup.exe"`,
 		`$LOCALAPPDATA\RecordReport`,
 	} {
 		if !strings.Contains(nsiText, want) {

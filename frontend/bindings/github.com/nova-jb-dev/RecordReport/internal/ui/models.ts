@@ -22,7 +22,7 @@ import * as stage$0 from "../stage/models.js";
 import * as store$0 from "../store/models.js";
 
 /**
- * CheckDomainResultDTO summarises one domain's latest check outcome for the Check screen.
+ * CheckDomainResultDTO summarises one domain's latest check outcome.
  */
 export class CheckDomainResultDTO {
     "domainId": number;
@@ -30,6 +30,8 @@ export class CheckDomainResultDTO {
     "clientId": number;
     "clientName": string;
     "alreadyInOtherClient"?: boolean;
+    "targetClientId"?: number;
+    "targetClientName"?: string;
     "overallStatus": string;
     "spfStatus": string;
     "dkimStatus": string;
@@ -88,10 +90,10 @@ export class CheckDomainResultDTO {
      * Creates a new CheckDomainResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): CheckDomainResultDTO {
-        const $$createField15_0 = $$createType1;
+        const $$createField17_0 = $$createType1;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("findings" in $$parsedSource) {
-            $$parsedSource["findings"] = $$createField15_0($$parsedSource["findings"]);
+            $$parsedSource["findings"] = $$createField17_0($$parsedSource["findings"]);
         }
         return new CheckDomainResultDTO($$parsedSource as Partial<CheckDomainResultDTO>);
     }
@@ -163,11 +165,12 @@ export class CheckSummaryDTO {
 }
 
 /**
- * ClientDTO represents a client group on Dashboard and Check.
+ * ClientDTO represents a client group on Dashboard and Estate.
  */
 export class ClientDTO {
     "id": number;
     "name": string;
+    "dnsHost": string;
     "notes": string;
     "isSystem": boolean;
     "domainCount": number;
@@ -179,6 +182,9 @@ export class ClientDTO {
         }
         if (!("name" in $$source)) {
             this["name"] = "";
+        }
+        if (!("dnsHost" in $$source)) {
+            this["dnsHost"] = "";
         }
         if (!("notes" in $$source)) {
             this["notes"] = "";
@@ -208,6 +214,7 @@ export class ClientDTO {
 export class ClientDetailDTO {
     "id": number;
     "name": string;
+    "dnsHost": string;
     "notes": string;
     "isSystem": boolean;
     "domainCount": number;
@@ -222,6 +229,9 @@ export class ClientDetailDTO {
         }
         if (!("name" in $$source)) {
             this["name"] = "";
+        }
+        if (!("dnsHost" in $$source)) {
+            this["dnsHost"] = "";
         }
         if (!("notes" in $$source)) {
             this["notes"] = "";
@@ -246,10 +256,10 @@ export class ClientDetailDTO {
      * Creates a new ClientDetailDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): ClientDetailDTO {
-        const $$createField7_0 = $$createType5;
+        const $$createField8_0 = $$createType5;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("domains" in $$parsedSource) {
-            $$parsedSource["domains"] = $$createField7_0($$parsedSource["domains"]);
+            $$parsedSource["domains"] = $$createField8_0($$parsedSource["domains"]);
         }
         return new ClientDetailDTO($$parsedSource as Partial<ClientDetailDTO>);
     }
@@ -865,6 +875,112 @@ export class DomainDetailDTO {
 }
 
 /**
+ * DomainImportPreviewDTO is returned by CheckService.OpenDomainImportFile before running DNS checks.
+ */
+export class DomainImportPreviewDTO {
+    "fileName": string;
+    "structured": boolean;
+    "rows": DomainImportRowDTO[];
+    "newClients": ImportClientPreviewDTO[];
+    "existingClients": ImportClientPreviewDTO[];
+    "unassignedCount": number;
+    "duplicatesCount": number;
+    "rejected": domain$0.Rejected[];
+    "truncated"?: boolean;
+
+    /** Creates a new DomainImportPreviewDTO instance. */
+    constructor($$source: Partial<DomainImportPreviewDTO> = {}) {
+        if (!("fileName" in $$source)) {
+            this["fileName"] = "";
+        }
+        if (!("structured" in $$source)) {
+            this["structured"] = false;
+        }
+        if (!("rows" in $$source)) {
+            this["rows"] = [];
+        }
+        if (!("newClients" in $$source)) {
+            this["newClients"] = [];
+        }
+        if (!("existingClients" in $$source)) {
+            this["existingClients"] = [];
+        }
+        if (!("unassignedCount" in $$source)) {
+            this["unassignedCount"] = 0;
+        }
+        if (!("duplicatesCount" in $$source)) {
+            this["duplicatesCount"] = 0;
+        }
+        if (!("rejected" in $$source)) {
+            this["rejected"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DomainImportPreviewDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DomainImportPreviewDTO {
+        const $$createField2_0 = $$createType32;
+        const $$createField3_0 = $$createType34;
+        const $$createField4_0 = $$createType34;
+        const $$createField7_0 = $$createType36;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("rows" in $$parsedSource) {
+            $$parsedSource["rows"] = $$createField2_0($$parsedSource["rows"]);
+        }
+        if ("newClients" in $$parsedSource) {
+            $$parsedSource["newClients"] = $$createField3_0($$parsedSource["newClients"]);
+        }
+        if ("existingClients" in $$parsedSource) {
+            $$parsedSource["existingClients"] = $$createField4_0($$parsedSource["existingClients"]);
+        }
+        if ("rejected" in $$parsedSource) {
+            $$parsedSource["rejected"] = $$createField7_0($$parsedSource["rejected"]);
+        }
+        return new DomainImportPreviewDTO($$parsedSource as Partial<DomainImportPreviewDTO>);
+    }
+}
+
+/**
+ * DomainImportRowDTO is one validated domain row from an imported CSV/TXT file.
+ */
+export class DomainImportRowDTO {
+    "fqdn": string;
+    "clientName": string;
+    "dnsHost": string;
+    "notes": string;
+    "alreadyInClientName"?: string;
+
+    /** Creates a new DomainImportRowDTO instance. */
+    constructor($$source: Partial<DomainImportRowDTO> = {}) {
+        if (!("fqdn" in $$source)) {
+            this["fqdn"] = "";
+        }
+        if (!("clientName" in $$source)) {
+            this["clientName"] = "";
+        }
+        if (!("dnsHost" in $$source)) {
+            this["dnsHost"] = "";
+        }
+        if (!("notes" in $$source)) {
+            this["notes"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DomainImportRowDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DomainImportRowDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DomainImportRowDTO($$parsedSource as Partial<DomainImportRowDTO>);
+    }
+}
+
+/**
  * DomainReportsDTO holds all data for the Reports screen.
  */
 export class DomainReportsDTO {
@@ -939,11 +1055,11 @@ export class DomainReportsDTO {
      * Creates a new DomainReportsDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): DomainReportsDTO {
-        const $$createField12_0 = $$createType32;
-        const $$createField13_0 = $$createType34;
+        const $$createField12_0 = $$createType38;
+        const $$createField13_0 = $$createType40;
         const $$createField14_0 = $$createType24;
         const $$createField16_0 = $$createType6;
-        const $$createField17_0 = $$createType36;
+        const $$createField17_0 = $$createType42;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("days" in $$parsedSource) {
             $$parsedSource["days"] = $$createField12_0($$parsedSource["days"]);
@@ -1054,6 +1170,7 @@ export class DomainStageHistoryDTO {
 export class EstateClientGroup {
     "id": number;
     "name": string;
+    "dnsHost": string;
     "notes": string;
     "isSystem": boolean;
     "domainCount": number;
@@ -1067,6 +1184,9 @@ export class EstateClientGroup {
         }
         if (!("name" in $$source)) {
             this["name"] = "";
+        }
+        if (!("dnsHost" in $$source)) {
+            this["dnsHost"] = "";
         }
         if (!("notes" in $$source)) {
             this["notes"] = "";
@@ -1091,10 +1211,10 @@ export class EstateClientGroup {
      * Creates a new EstateClientGroup instance from a string or object.
      */
     static createFrom($$source: any = {}): EstateClientGroup {
-        const $$createField6_0 = $$createType38;
+        const $$createField7_0 = $$createType44;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("domains" in $$parsedSource) {
-            $$parsedSource["domains"] = $$createField6_0($$parsedSource["domains"]);
+            $$parsedSource["domains"] = $$createField7_0($$parsedSource["domains"]);
         }
         return new EstateClientGroup($$parsedSource as Partial<EstateClientGroup>);
     }
@@ -1144,7 +1264,7 @@ export class EstateData {
      */
     static createFrom($$source: any = {}): EstateData {
         const $$createField0_0 = $$createType10;
-        const $$createField1_0 = $$createType40;
+        const $$createField1_0 = $$createType46;
         const $$createField2_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("clients" in $$parsedSource) {
@@ -1273,6 +1393,81 @@ export class FiledReportSummaryDTO {
 }
 
 /**
+ * ImportClientPreviewDTO summarises a client that will be created or matched during file import.
+ */
+export class ImportClientPreviewDTO {
+    "id"?: number;
+    "name": string;
+    "dnsHost": string;
+    "notes": string;
+    "domainCount": number;
+    "isNew": boolean;
+    "willFillDnsHost"?: boolean;
+    "willFillNotes"?: boolean;
+
+    /** Creates a new ImportClientPreviewDTO instance. */
+    constructor($$source: Partial<ImportClientPreviewDTO> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("dnsHost" in $$source)) {
+            this["dnsHost"] = "";
+        }
+        if (!("notes" in $$source)) {
+            this["notes"] = "";
+        }
+        if (!("domainCount" in $$source)) {
+            this["domainCount"] = 0;
+        }
+        if (!("isNew" in $$source)) {
+            this["isNew"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ImportClientPreviewDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ImportClientPreviewDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ImportClientPreviewDTO($$parsedSource as Partial<ImportClientPreviewDTO>);
+    }
+}
+
+/**
+ * ImportDomainsFileRequest submits parsed file rows for client creation, domain assignment, and DNS checks.
+ */
+export class ImportDomainsFileRequest {
+    "fallbackClientId": number;
+    "rows": DomainImportRowDTO[];
+
+    /** Creates a new ImportDomainsFileRequest instance. */
+    constructor($$source: Partial<ImportDomainsFileRequest> = {}) {
+        if (!("fallbackClientId" in $$source)) {
+            this["fallbackClientId"] = 0;
+        }
+        if (!("rows" in $$source)) {
+            this["rows"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ImportDomainsFileRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ImportDomainsFileRequest {
+        const $$createField1_0 = $$createType32;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("rows" in $$parsedSource) {
+            $$parsedSource["rows"] = $$createField1_0($$parsedSource["rows"]);
+        }
+        return new ImportDomainsFileRequest($$parsedSource as Partial<ImportDomainsFileRequest>);
+    }
+}
+
+/**
  * ImportFailureDTO describes a file that failed to import.
  */
 export class ImportFailureDTO {
@@ -1395,10 +1590,10 @@ export class ImportSummaryDTO {
      * Creates a new ImportSummaryDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): ImportSummaryDTO {
-        const $$createField8_0 = $$createType42;
-        const $$createField9_0 = $$createType36;
-        const $$createField10_0 = $$createType44;
-        const $$createField11_0 = $$createType44;
+        const $$createField8_0 = $$createType48;
+        const $$createField9_0 = $$createType42;
+        const $$createField10_0 = $$createType50;
+        const $$createField11_0 = $$createType50;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("filedByDomain" in $$parsedSource) {
             $$parsedSource["filedByDomain"] = $$createField8_0($$parsedSource["filedByDomain"]);
@@ -1441,7 +1636,7 @@ export class ParseDomainPreview {
      */
     static createFrom($$source: any = {}): ParseDomainPreview {
         const $$createField0_0 = $$createType6;
-        const $$createField1_0 = $$createType46;
+        const $$createField1_0 = $$createType36;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("accepted" in $$parsedSource) {
             $$parsedSource["accepted"] = $$createField0_0($$parsedSource["accepted"]);
@@ -1579,7 +1774,7 @@ export class SenderDTO {
      * Creates a new SenderDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): SenderDTO {
-        const $$createField20_0 = $$createType48;
+        const $$createField20_0 = $$createType52;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("identities" in $$parsedSource) {
             $$parsedSource["identities"] = $$createField20_0($$parsedSource["identities"]);
@@ -1708,7 +1903,7 @@ export class SettingsDTO {
      */
     static createFrom($$source: any = {}): SettingsDTO {
         const $$createField8_0 = $$createType6;
-        const $$createField11_0 = $$createType50;
+        const $$createField11_0 = $$createType54;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("usualMailboxes" in $$parsedSource) {
             $$parsedSource["usualMailboxes"] = $$createField8_0($$parsedSource["usualMailboxes"]);
@@ -2019,8 +2214,8 @@ export class UploadStateDTO {
      * Creates a new UploadStateDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): UploadStateDTO {
-        const $$createField1_0 = $$createType52;
-        const $$createField2_0 = $$createType54;
+        const $$createField1_0 = $$createType56;
+        const $$createField2_0 = $$createType58;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("progress" in $$parsedSource) {
             $$parsedSource["progress"] = $$createField1_0($$parsedSource["progress"]);
@@ -2064,27 +2259,31 @@ const $$createType27 = ReviewDTO.createFrom;
 const $$createType28 = $Create.Nullable($$createType27);
 const $$createType29 = DomainStageHistoryDTO.createFrom;
 const $$createType30 = $Create.Array($$createType29);
-const $$createType31 = DayCoverageDTO.createFrom;
+const $$createType31 = DomainImportRowDTO.createFrom;
 const $$createType32 = $Create.Array($$createType31);
-const $$createType33 = SenderDTO.createFrom;
+const $$createType33 = ImportClientPreviewDTO.createFrom;
 const $$createType34 = $Create.Array($$createType33);
-const $$createType35 = UnknownReportDomainDTO.createFrom;
+const $$createType35 = domain$0.Rejected.createFrom;
 const $$createType36 = $Create.Array($$createType35);
-const $$createType37 = EstateDomainItem.createFrom;
+const $$createType37 = DayCoverageDTO.createFrom;
 const $$createType38 = $Create.Array($$createType37);
-const $$createType39 = EstateClientGroup.createFrom;
+const $$createType39 = SenderDTO.createFrom;
 const $$createType40 = $Create.Array($$createType39);
-const $$createType41 = FiledReportSummaryDTO.createFrom;
+const $$createType41 = UnknownReportDomainDTO.createFrom;
 const $$createType42 = $Create.Array($$createType41);
-const $$createType43 = ImportFailureDTO.createFrom;
+const $$createType43 = EstateDomainItem.createFrom;
 const $$createType44 = $Create.Array($$createType43);
-const $$createType45 = domain$0.Rejected.createFrom;
+const $$createType45 = EstateClientGroup.createFrom;
 const $$createType46 = $Create.Array($$createType45);
-const $$createType47 = SenderIdentityDTO.createFrom;
+const $$createType47 = FiledReportSummaryDTO.createFrom;
 const $$createType48 = $Create.Array($$createType47);
-const $$createType49 = store$0.ConfirmedDestination.createFrom;
+const $$createType49 = ImportFailureDTO.createFrom;
 const $$createType50 = $Create.Array($$createType49);
-const $$createType51 = ImportProgressEvent.createFrom;
-const $$createType52 = $Create.Nullable($$createType51);
-const $$createType53 = ImportSummaryDTO.createFrom;
+const $$createType51 = SenderIdentityDTO.createFrom;
+const $$createType52 = $Create.Array($$createType51);
+const $$createType53 = store$0.ConfirmedDestination.createFrom;
 const $$createType54 = $Create.Array($$createType53);
+const $$createType55 = ImportProgressEvent.createFrom;
+const $$createType56 = $Create.Nullable($$createType55);
+const $$createType57 = ImportSummaryDTO.createFrom;
+const $$createType58 = $Create.Array($$createType57);

@@ -413,7 +413,7 @@
       <h1>No domains yet</h1>
       <p>Check a domain first to inspect its SPF, DKIM and DMARC records.</p>
     </div>
-    <button class="b p" type="button" onclick={() => onNavigate('check')}>Check domains</button>
+    <button class="b p" type="button" onclick={() => onNavigate('estate')}>Check domains</button>
   </div>
 {:else}
   <nav class="crumb" aria-label="Where you are">

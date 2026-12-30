@@ -1,0 +1,176 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'nova-jb-dev/RecordReport'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify tag matches code version and no release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          TAG_VERSION="${TAG#v}"
+          CODE_VERSION="$(tr -d '[:space:]' < internal/appinfo/VERSION)"
+
+          if [[ ! "${TAG_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '${TAG}' is not a 3-part semantic version (expected vX.Y.Z)."
+            exit 1
+          fi
+
+          if [[ "${TAG_VERSION}" != "${CODE_VERSION}" ]]; then
+            echo "::error::Tag version '${TAG_VERSION}' does not match internal/appinfo/VERSION '${CODE_VERSION}'."
+            exit 1
+          fi
+
+          if gh api "repos/${GITHUB_REPOSITORY}/releases" --paginate --jq '.[].tag_name' | grep -Fxq "${TAG}"; then
+            echo "::error::A release (published or draft) for '${TAG}' already exists."
+            exit 1
+          fi
+
+          echo "TAG=${TAG}" >> "${GITHUB_ENV}"
+          echo "VERSION=${CODE_VERSION}" >> "${GITHUB_ENV}"
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+
+          version = os.environ["VERSION"]
+          with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+              lines = f.read().splitlines()
+
+          header_re = re.compile(r"^##\s+(?:\[" + re.escape(version) + r"\]|" + re.escape(version) + r")(?:\s|$|-)")
+          start = None
+          for i, line in enumerate(lines):
+              if header_re.match(line):
+                  start = i + 1
+                  break
+
+          if start is None:
+              print(f"::error::Could not find heading for version {version} in CHANGELOG.md", file=sys.stderr)
+              sys.exit(1)
+
+          notes = []
+          for line in lines[start:]:
+              if re.match(r"^##\s+", line):
+                  break
+              notes.append(line)
+
+          body = "\n".join(notes).strip()
+          if not body:
+              print(f"::error::Release notes for version {version} in CHANGELOG.md are empty", file=sys.stderr)
+              sys.exit(1)
+
+          with open("release-notes.md", "w", encoding="utf-8") as out:
+              out.write(body + "\n")
+          PY
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install NSIS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nsis
+
+      - name: Install Wails v3 CLI
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
+
+      - name: Frontend install, type-check, unit tests, and build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+
+      - name: Frontend Playwright UI verification
+        run: |
+          cd frontend
+          npx playwright install --with-deps chromium
+          cd ..
+          SKIP_SCREENSHOTS=1 node frontend/scripts/verify-ui.mjs
+
+      - name: Go tests and vet
+        run: |
+          go test -race ./cmd/... ./internal/...
+          go vet ./cmd/... ./internal/...
+          GOOS=windows CGO_ENABLED=0 go vet .
+
+      - name: Go lint (packages)
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: latest
+          args: ./cmd/... ./internal/...
+
+      - name: Go lint (Windows main)
+        uses: golangci/golangci-lint-action@v7
+        env:
+          GOOS: windows
+          CGO_ENABLED: '0'
+        with:
+          version: latest
+          args: .
+
+      - name: Build Windows portable executable and NSIS installer
+        run: |
+          set -euo pipefail
+          mkdir -p bin
+          wails3 generate syso \
+            -arch amd64 \
+            -icon build/windows/icon.ico \
+            -info build/windows/info.json \
+            -manifest build/windows/wails.exe.manifest \
+            -out recordreport_windows_amd64.syso
+
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build \
+            -tags production \
+            -trimpath \
+            -ldflags "-w -s -H windowsgui" \
+            -o bin/RecordReport.exe .
+
+          rm -f recordreport_windows_amd64.syso
+
+          makensis \
+            -DINFO_PRODUCTVERSION="${VERSION}" \
+            -DARG_WAILS_AMD64_BINARY=../../../bin/RecordReport.exe \
+            build/windows/nsis/project.nsi
+
+          ls -lh bin/RecordReport.exe bin/RecordReport-Setup.exe
+          sha256sum bin/RecordReport.exe bin/RecordReport-Setup.exe
+
+      - name: Create draft GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${TAG}" \
+            bin/RecordReport-Setup.exe \
+            bin/RecordReport.exe \
+            --draft \
+            --verify-tag \
+            --title "RecordReport ${TAG}" \
+            --notes-file release-notes.md

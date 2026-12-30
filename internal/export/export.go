@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nova-jb-dev/RecordReport/internal/clock"
+	"github.com/nova-jb-dev/RecordReport/internal/domain"
 	"github.com/nova-jb-dev/RecordReport/internal/stage"
 	"github.com/nova-jb-dev/RecordReport/internal/store"
 )
@@ -201,6 +202,29 @@ func ExportDomainsCSVToFile(ctx context.Context, st *store.Store, clk clock.Cloc
 		}
 		_ = os.Remove(tmpPath)
 		return fmt.Errorf("move csv file into place: %w", err)
+	}
+	return nil
+}
+
+// WriteDomainImportTemplateToFile writes the CSV domain/client import template atomically to destPath.
+func WriteDomainImportTemplateToFile(destPath string) error {
+	cleanPath := filepath.Clean(destPath)
+	if err := os.MkdirAll(filepath.Dir(cleanPath), 0o700); err != nil {
+		return fmt.Errorf("create template dir: %w", err)
+	}
+	tmpPath := cleanPath + ".tmp"
+	// #nosec G304 -- destination path chosen by user via OS Save dialog.
+	if err := os.WriteFile(tmpPath, []byte(domain.TemplateCSV()), 0o600); err != nil {
+		return fmt.Errorf("write template file: %w", err)
+	}
+	if err := os.Rename(tmpPath, cleanPath); err != nil {
+		if rmErr := os.Remove(cleanPath); rmErr == nil {
+			if err2 := os.Rename(tmpPath, cleanPath); err2 == nil {
+				return nil
+			}
+		}
+		_ = os.Remove(tmpPath)
+		return fmt.Errorf("move template file into place: %w", err)
 	}
 	return nil
 }

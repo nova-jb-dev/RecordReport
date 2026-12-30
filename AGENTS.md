@@ -7,7 +7,8 @@ Guidelines for any AI agent or developer working in this repository.
 - Keep all checking, parsing, sender grouping, stage progression, review scheduling, export, and storage logic inside `internal/*` packages with **zero** imports of `github.com/wailsapp/wails/v3`.
 - Only `main.go` and `internal/ui` may depend on Wails v3.
 - Expose only the backend service methods the five screens need, and re-validate every input in Go.
-- Never add mailbox access (Graph, IMAP, Exchange, Power Automate), DNS provider APIs, automatic DNS updates, accounts, cloud sync, telemetry, analytics, crash reporting, or update checks.
+- Never add mailbox access (Graph, IMAP, Exchange, Power Automate), DNS provider APIs, automatic DNS updates, accounts, cloud sync, telemetry, analytics, or crash reporting.
+- The only non-DNS outbound network traffic permitted is the signed GitHub Releases self-update check and installer download against `https://github.com/nova-jb-dev/RecordReport` (sending only `User-Agent: RecordReport` with zero user, client, domain, or PC data, verifying ECDSA P-256 signatures against compile-time embedded `update-keys.txt` before parsing, and checking SHA-256 twice before running any installer).
 
 ## Safety & Privacy Rules
 
@@ -22,9 +23,10 @@ Guidelines for any AI agent or developer working in this repository.
 
 ## Build & Test Commands
 
-- **Go unit & integration tests (offline, with race detector):** `go test -race ./...`
-- **Go static checks:** `go vet ./...` and `golangci-lint run`
-- **Go vulnerability scan:** `govulncheck ./...`
-- **Windows production app build (CGo-free):** `CGO_ENABLED=0 go build ...` (via `Taskfile.yml`)
+- **Remote safety:** Work exclusively against `https://github.com/nova-jb-dev/RecordReport-dev.git`; never push, branch, or tag `nova-jb-dev/RecordReport`.
+- **Go unit & integration tests (offline, with race detector):** `GOMEMLIMIT=1200MiB go test -p 1 -race ./cmd/... ./internal/...`
+- **Go static checks:** `go vet ./cmd/... ./internal/...`, `GOOS=windows CGO_ENABLED=0 go vet .`, and `GOMEMLIMIT=1200MiB golangci-lint run --concurrency=1 ./cmd/... ./internal/...` (plus `GOOS=windows CGO_ENABLED=0 golangci-lint run --concurrency=1 .`)
+- **Go vulnerability scan:** `GOMEMLIMIT=1200MiB GODEBUG=http2client=0 timeout 60 govulncheck ./cmd/... ./internal/...`
+- **Windows production app & installer build (CGo-free):** `CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build ...` + `makensis ...` (via `Taskfile.yml`), followed by `chmod +x bin/RecordReport.exe bin/RecordReport-Setup.exe` when building on Linux.
 - **Frontend install & checks:** `cd frontend && npm ci && npm run check && npm test && npm audit`
-- **Generated bindings:** Commit `frontend/bindings/` and keep them in sync with `internal/ui` Go services (`wails3 generate bindings`).
+- **Generated bindings:** Commit `frontend/bindings/` and keep them in sync with `internal/ui` Go services (`GOOS=windows CGO_ENABLED=0 wails3 generate bindings -ts -d frontend/bindings`).

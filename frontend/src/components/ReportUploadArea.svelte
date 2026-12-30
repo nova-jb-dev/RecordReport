@@ -165,6 +165,22 @@
     }
   }
 
+  async function dismissAllSummaries() {
+    const toDismiss = [...uploadSummaries];
+    uploadSummaries = [];
+    if (getAPI().dismissUploadSummary) {
+      for (const sum of toDismiss) {
+        if (sum.uploadId > 0) {
+          try {
+            await getAPI().dismissUploadSummary(sum.uploadId);
+          } catch (e) {
+            onToast(errorMessage(e));
+          }
+        }
+      }
+    }
+  }
+
   async function applyResolvedSummaryLocal(targets: string[]) {
     const targetSet = new Set(targets);
     pendingUnknown = pendingUnknown.filter((u) => !targetSet.has(u.policyDomain));
@@ -320,6 +336,15 @@
           <p class="dim sm">Importing report files...</p>
         {/if}
       </section>
+    {/if}
+
+    {#if uploadSummaries.length > 1}
+      <div class="card-top">
+        <span class="dim sm">{uploadSummaries.length} upload summaries</span>
+        <button class="b t sm-btn" type="button" onclick={dismissAllSummaries}>
+          Dismiss all
+        </button>
+      </div>
     {/if}
 
     {#each uploadSummaries as uploadSummary, idx}

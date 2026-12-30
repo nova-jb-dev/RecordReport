@@ -4,7 +4,7 @@ Unicode true
 !define INFO_COMPANYNAME    "Brackley Dev"
 !define INFO_PRODUCTNAME    "RecordReport"
 !ifndef INFO_PRODUCTVERSION
-    !define INFO_PRODUCTVERSION "0.1.0"
+    !define INFO_PRODUCTVERSION "0.1.1"
 !endif
 !define INFO_COPYRIGHT      "Copyright (c) 2026 Jake Brackley"
 !define PRODUCT_EXECUTABLE  "RecordReport.exe"
@@ -18,8 +18,9 @@ Unicode true
 !define WAILS_SKIP_WEBVIEW2
 
 !include "wails_tools.nsh"
+!include "FileFunc.nsh"
 
-# Windows version resources require four numbers.
+# Windows version resources require four numbers (checked by signing script).
 VIProductVersion "${INFO_PRODUCTVERSION}.0"
 VIFileVersion    "${INFO_PRODUCTVERSION}.0"
 
@@ -50,12 +51,21 @@ ManifestDPIAware true
 !insertmacro MUI_LANGUAGE "English"
 
 Name "${INFO_PRODUCTNAME}"
-OutFile "..\..\..\bin\${INFO_PROJECTNAME}-${INFO_PRODUCTVERSION}-setup.exe"
+OutFile "..\..\..\bin\${INFO_PROJECTNAME}-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\${INFO_PRODUCTNAME}"
 ShowInstDetails show
 
+Var IsSelfUpdate
+
 Function .onInit
     !insertmacro wails.checkArchitecture
+    StrCpy $IsSelfUpdate "0"
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/UPDATE" $1
+    ${IfNot} ${Errors}
+        StrCpy $IsSelfUpdate "1"
+    ${EndIf}
 FunctionEnd
 
 Section
@@ -69,24 +79,51 @@ Section
     ${EndIf}
     ${If} $0 == ""
         DetailPrint "Microsoft Edge WebView2 Runtime was not detected."
-        MessageBox MB_OK|MB_ICONEXCLAMATION "RecordReport needs the Microsoft Edge WebView2 Runtime, which is not installed on this PC.$\r$\n$\r$\nPlease install the Evergreen WebView2 Runtime from Microsoft (https://developer.microsoft.com/en-us/microsoft-edge/webview2/) or run:$\r$\nwinget install Microsoft.EdgeWebView2Runtime$\r$\n$\r$\nSetup will continue installing RecordReport, but it will not open until WebView2 is installed." /SD IDOK
+        ${If} $IsSelfUpdate != "1"
+            MessageBox MB_OK|MB_ICONEXCLAMATION "RecordReport needs the Microsoft Edge WebView2 Runtime, which is not installed on this PC.$\r$\n$\r$\nPlease install the Evergreen WebView2 Runtime from Microsoft (https://developer.microsoft.com/en-us/microsoft-edge/webview2/) or run:$\r$\nwinget install Microsoft.EdgeWebView2Runtime$\r$\n$\r$\nSetup will continue installing RecordReport, but it will not open until WebView2 is installed." /SD IDOK
+        ${EndIf}
     ${EndIf}
 
-    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${INFO_PRODUCTNAME}"
+    # InstallDir defaults to $LOCALAPPDATA\Programs\RecordReport; preserve any /D=<dir> override (including /UPDATE).
+    ${If} $INSTDIR == ""
+        StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${INFO_PRODUCTNAME}"
+    ${EndIf}
     SetOutPath $INSTDIR
 
-    # If the app is already running during an update, ask the user to close it first.
+    # If the app is already running: during /UPDATE wait up to 30 seconds for it to close (never force-kill);
+    # during manual install prompt immediately. If still locked, abort with zero changes.
     ${If} ${FileExists} "$INSTDIR\${PRODUCT_EXECUTABLE}"
-        ClearErrors
-        FileOpen $1 "$INSTDIR\${PRODUCT_EXECUTABLE}" a
-        ${If} ${Errors}
-            MessageBox MB_OK|MB_ICONEXCLAMATION "Close ${INFO_PRODUCTNAME}, then run Setup again to update it." /SD IDOK
-            Abort
+        ${If} $IsSelfUpdate == "1"
+            StrCpy $2 0
+            wait_loop:
+                ClearErrors
+                FileOpen $1 "$INSTDIR\${PRODUCT_EXECUTABLE}" a
+                ${IfNot} ${Errors}
+                    FileClose $1
+                    Goto wait_done
+                ${EndIf}
+                IntOp $2 $2 + 1
+                ${If} $2 >= 30
+                    Abort
+                ${EndIf}
+                Sleep 1000
+                Goto wait_loop
+            wait_done:
+        ${Else}
+            ClearErrors
+            FileOpen $1 "$INSTDIR\${PRODUCT_EXECUTABLE}" a
+            ${If} ${Errors}
+                MessageBox MB_OK|MB_ICONEXCLAMATION "Close ${INFO_PRODUCTNAME}, then run Setup again to update it." /SD IDOK
+                Abort
+            ${EndIf}
+            FileClose $1
         ${EndIf}
-        FileClose $1
     ${EndIf}
 
-    # Installing an update overwrites the program binary without touching %LOCALAPPDATA%\RecordReport.
+    # Remove only the old program files first; never touch %LOCALAPPDATA%\RecordReport or user files.
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    Delete "$INSTDIR\THIRD_PARTY_NOTICES.md"
+
     !insertmacro wails.files
     File "..\..\..\THIRD_PARTY_NOTICES.md"
 
@@ -96,6 +133,10 @@ Section
     WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${UNINST_KEY}" "NoModify" "1"
     WriteRegStr HKCU "${UNINST_KEY}" "NoRepair" "1"
+
+    ${If} $IsSelfUpdate == "1"
+        Exec '"$INSTDIR\${PRODUCT_EXECUTABLE}"'
+    ${EndIf}
 SectionEnd
 
 Section "uninstall"

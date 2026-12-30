@@ -13,8 +13,10 @@ import {
   type DashboardData,
   type DashboardDomainItem,
   type DomainDetailDTO,
+  type DomainImportPreviewDTO,
   type DomainReportsDTO,
   type EstateData,
+  type ImportDomainsFileRequest,
   type ImportSummaryDTO,
   type UnknownReportDomainDTO,
   type UploadStateDTO,
@@ -29,7 +31,10 @@ import {
 import type { ConfirmedDestination } from '../../bindings/github.com/nova-jb-dev/RecordReport/internal/store';
 import type { RDNSStats } from '../../bindings/github.com/nova-jb-dev/RecordReport/internal/sender';
 import type { SuggestedRecord } from '../../bindings/github.com/nova-jb-dev/RecordReport/internal/stage';
+import type { State as UpdateStateDTO } from '../../bindings/github.com/nova-jb-dev/RecordReport/internal/update';
 import { Events } from '@wailsio/runtime';
+
+export type { UpdateStateDTO };
 
 export interface CheckProgressEvent {
   completed: number;
@@ -50,14 +55,17 @@ export interface RecordReportAPI {
   getDashboard(): Promise<DashboardData>;
   getEstate?(): Promise<EstateData>;
   getClient?(clientId: number): Promise<ClientDetailDTO>;
-  createClient(name: string, notes: string): Promise<ClientDTO>;
-  updateClient(id: number, name: string, notes: string): Promise<ClientDTO>;
+  createClient(name: string, notes: string, dnsHost?: string): Promise<ClientDTO>;
+  updateClient(id: number, name: string, notes: string, dnsHost?: string): Promise<ClientDTO>;
   deleteClient(id: number): Promise<void>;
   deleteClientKeepDomains(id: number): Promise<void>;
 
-  // Check
+  // Check & Import
   parseDomainInput(raw: string): Promise<ParseDomainPreview>;
   openDomainListFile(): Promise<ParseDomainPreview>;
+  saveDomainImportTemplate?(): Promise<string>;
+  openDomainImportFile?(): Promise<DomainImportPreviewDTO>;
+  importDomainsFromFile?(req: ImportDomainsFileRequest): Promise<CheckSummaryDTO>;
   startBulkCheck(req: StartBulkCheckRequest): Promise<CheckSummaryDTO>;
   recheckFailed(): Promise<CheckSummaryDTO>;
   checkClientDomains?(clientId: number): Promise<CheckSummaryDTO>;
@@ -96,6 +104,8 @@ export interface RecordReportAPI {
   renameSender(domainId: number, senderId: number, newName: string): Promise<DomainReportsDTO>;
   mergeSenders(domainId: number, targetSenderId: number, sourceIds: number[]): Promise<DomainReportsDTO>;
   splitSender(domainId: number, senderId: number, identityIds: number[]): Promise<DomainReportsDTO>;
+  exportDomainReportCSV?(domainId: number, detailed: boolean): Promise<string>;
+  getDomainReportTextSummary?(domainId: number, detailed: boolean): Promise<string>;
 
   // Settings
   getSettings(): Promise<SettingsDTO>;
@@ -112,6 +122,15 @@ export interface RecordReportAPI {
   setHasUnsavedChanges?(dirty: boolean): Promise<void>;
   confirmCloseApp?(): Promise<void>;
 
+  // Signed self-updates
+  getUpdateState?(): Promise<UpdateStateDTO>;
+  setCheckUpdatesDaily?(enabled: boolean): Promise<UpdateStateDTO>;
+  checkForUpdatesNow?(): Promise<UpdateStateDTO>;
+  dismissUpdateBanner?(): Promise<UpdateStateDTO>;
+  downloadUpdate?(): Promise<UpdateStateDTO>;
+  installUpdate?(): Promise<void>;
+  openUpdateReleasePage?(): Promise<void>;
+
   // Events
   onEvent(name: string, handler: (data: unknown) => void): () => void;
 }
@@ -120,13 +139,16 @@ const wailsAPI: RecordReportAPI = {
   getDashboard: () => DashboardService.GetDashboard(),
   getEstate: () => DashboardService.GetEstate(),
   getClient: (clientId) => DashboardService.GetClient(clientId),
-  createClient: (name, notes) => DashboardService.CreateClient(name, notes),
-  updateClient: (id, name, notes) => DashboardService.UpdateClient(id, name, notes),
+  createClient: (name, notes, dnsHost = '') => DashboardService.CreateClient(name, notes, dnsHost),
+  updateClient: (id, name, notes, dnsHost = '') => DashboardService.UpdateClient(id, name, notes, dnsHost),
   deleteClient: (id) => DashboardService.DeleteClient(id),
   deleteClientKeepDomains: (id) => DashboardService.DeleteClientKeepDomains(id),
 
   parseDomainInput: (raw) => CheckService.ParseDomainInput(raw),
   openDomainListFile: () => CheckService.OpenDomainListFile(),
+  saveDomainImportTemplate: () => CheckService.SaveDomainImportTemplate(),
+  openDomainImportFile: () => CheckService.OpenDomainImportFile(),
+  importDomainsFromFile: (req) => CheckService.ImportDomainsFromFile(req),
   startBulkCheck: (req) => CheckService.StartBulkCheck(req),
   recheckFailed: () => CheckService.RecheckFailed(),
   checkClientDomains: (clientId) => CheckService.CheckClientDomains(clientId),
@@ -168,6 +190,9 @@ const wailsAPI: RecordReportAPI = {
     ReportService.MergeSenders(domainId, targetSenderId, sourceIds),
   splitSender: (domainId, senderId, identityIds) =>
     ReportService.SplitSender(domainId, senderId, identityIds),
+  exportDomainReportCSV: (domainId, detailed) => ReportService.ExportDomainReportCSV(domainId, detailed),
+  getDomainReportTextSummary: (domainId, detailed) =>
+    ReportService.GetDomainReportTextSummary(domainId, detailed),
 
   getSettings: () => SettingsService.GetSettings(),
   setAppearance: (mode) => SettingsService.SetAppearance(mode),
@@ -182,6 +207,14 @@ const wailsAPI: RecordReportAPI = {
   getThirdPartyNotices: () => SettingsService.GetThirdPartyNotices(),
   setHasUnsavedChanges: (dirty) => SettingsService.SetHasUnsavedChanges(dirty),
   confirmCloseApp: () => SettingsService.ConfirmCloseApp(),
+
+  getUpdateState: () => SettingsService.GetUpdateState(),
+  setCheckUpdatesDaily: (enabled) => SettingsService.SetCheckUpdatesDaily(enabled),
+  checkForUpdatesNow: () => SettingsService.CheckForUpdatesNow(),
+  dismissUpdateBanner: () => SettingsService.DismissUpdateBanner(),
+  downloadUpdate: () => SettingsService.DownloadUpdate(),
+  installUpdate: () => SettingsService.InstallUpdate(),
+  openUpdateReleasePage: () => SettingsService.OpenUpdateReleasePage(),
 
   onEvent: (name, handler) => {
     const cancel = Events.On(name, (ev) => {

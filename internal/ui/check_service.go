@@ -14,6 +14,7 @@ import (
 	"github.com/nova-jb-dev/RecordReport/internal/check"
 	"github.com/nova-jb-dev/RecordReport/internal/dnsx"
 	"github.com/nova-jb-dev/RecordReport/internal/domain"
+	"github.com/nova-jb-dev/RecordReport/internal/export"
 	"github.com/nova-jb-dev/RecordReport/internal/limits"
 	"github.com/nova-jb-dev/RecordReport/internal/stage"
 	"github.com/nova-jb-dev/RecordReport/internal/store"
@@ -83,6 +84,300 @@ func (s *CheckService) OpenDomainListFile() (ParseDomainPreview, error) {
 		return ParseDomainPreview{}, fmt.Errorf("domain list file exceeds %d MiB limit", limits.MaxDomainInputFileBytes>>20)
 	}
 	return s.ParseDomainInput(string(raw)), nil
+}
+
+// SaveDomainImportTemplate opens a native OS Save dialog and writes a ready-to-fill CSV template
+// containing domain, client, dns_host, and notes columns.
+func (s *CheckService) SaveDomainImportTemplate() (string, error) {
+	h := s.b.getHost()
+	if err := requireHost(h); err != nil {
+		return "", err
+	}
+	dest, err := h.SaveFile(FileDialogOpts{
+		Title:       "Save domain import template",
+		DefaultName: "recordreport-domains-template.csv",
+		Filters: []FileFilter{
+			{DisplayName: "CSV file (*.csv)", Pattern: "*.csv"},
+		},
+	})
+	if err != nil || strings.TrimSpace(dest) == "" {
+		return "", err
+	}
+	if err := export.WriteDomainImportTemplateToFile(dest); err != nil {
+		return "", err
+	}
+	return dest, nil
+}
+
+// OpenDomainImportFile opens a native OS file dialog for a .csv or .txt domain file,
+// parses structured client/dns_host/notes columns (or plain domain lists), and previews
+// which clients will be created or matched against the local database.
+func (s *CheckService) OpenDomainImportFile() (DomainImportPreviewDTO, error) {
+	h := s.b.getHost()
+	if err := requireHost(h); err != nil {
+		return DomainImportPreviewDTO{}, err
+	}
+	path, err := h.OpenFile(FileDialogOpts{
+		Title: "Import domains (.csv or .txt)",
+		Filters: []FileFilter{
+			{DisplayName: "Domain lists (*.csv, *.txt)", Pattern: "*.csv;*.txt"},
+		},
+	})
+	if err != nil || strings.TrimSpace(path) == "" {
+		return DomainImportPreviewDTO{}, err
+	}
+	cleanPath := filepath.Clean(path)
+	info, err := os.Stat(cleanPath)
+	if err != nil {
+		return DomainImportPreviewDTO{}, fmt.Errorf("read import file: %w", err)
+	}
+	if info.IsDir() {
+		return DomainImportPreviewDTO{}, errors.New("selected path is a folder, not a file")
+	}
+	if info.Size() > limits.MaxDomainInputFileBytes {
+		return DomainImportPreviewDTO{}, fmt.Errorf("import file exceeds %d MiB limit", limits.MaxDomainInputFileBytes>>20)
+	}
+	// #nosec G304 -- user-selected import file bounded by MaxDomainInputFileBytes.
+	f, err := os.Open(cleanPath)
+	if err != nil {
+		return DomainImportPreviewDTO{}, fmt.Errorf("open import file: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	raw, err := io.ReadAll(io.LimitReader(f, limits.MaxDomainInputFileBytes+1))
+	if err != nil {
+		return DomainImportPreviewDTO{}, fmt.Errorf("read import file: %w", err)
+	}
+	if int64(len(raw)) > limits.MaxDomainInputFileBytes {
+		return DomainImportPreviewDTO{}, fmt.Errorf("import file exceeds %d MiB limit", limits.MaxDomainInputFileBytes>>20)
+	}
+	return s.previewImportFile(filepath.Base(cleanPath), string(raw))
+}
+
+func (s *CheckService) previewImportFile(fileName, raw string) (DomainImportPreviewDTO, error) {
+	parsed := domain.ParseImportFile(raw)
+	ctx := s.b.ctx
+
+	existingClientsList, err := s.b.st.ListClients(ctx)
+	if err != nil {
+		return DomainImportPreviewDTO{}, fmt.Errorf("load clients: %w", err)
+	}
+	clientByLower := make(map[string]store.Client, len(existingClientsList))
+	clientByID := make(map[int64]store.Client, len(existingClientsList))
+	for _, c := range existingClientsList {
+		clientByLower[strings.ToLower(c.Name)] = c
+		clientByID[c.ID] = c
+	}
+
+	existingDoms, err := s.b.st.ListDomains(ctx)
+	if err != nil {
+		return DomainImportPreviewDTO{}, fmt.Errorf("load domains: %w", err)
+	}
+	domClientByFQDN := make(map[string]store.Client, len(existingDoms))
+	for _, d := range existingDoms {
+		if c, ok := clientByID[d.ClientID]; ok {
+			domClientByFQDN[strings.ToLower(d.FQDN)] = c
+		}
+	}
+
+	preview := DomainImportPreviewDTO{
+		FileName:        sanitiseSingleLine(fileName, 200),
+		Structured:      parsed.Structured,
+		Rows:            make([]DomainImportRowDTO, 0, len(parsed.Rows)),
+		NewClients:      make([]ImportClientPreviewDTO, 0),
+		ExistingClients: make([]ImportClientPreviewDTO, 0),
+		DuplicatesCount: parsed.DuplicatesCount,
+		Rejected:        parsed.Rejected,
+		Truncated:       parsed.Truncated,
+	}
+
+	for _, r := range parsed.Rows {
+		cleanClient := sanitiseSingleLine(r.ClientName, 120)
+		if strings.EqualFold(cleanClient, "Unassigned") {
+			cleanClient = ""
+		}
+		cleanHost := sanitiseSingleLine(r.DNSHost, 120)
+		cleanNotes := sanitiseMultiLine(r.Notes, 500)
+		if cleanClient == "" {
+			preview.UnassignedCount++
+		}
+		rowDTO := DomainImportRowDTO{
+			FQDN:       r.FQDN,
+			ClientName: cleanClient,
+			DNSHost:    cleanHost,
+			Notes:      cleanNotes,
+		}
+		if curClient, exists := domClientByFQDN[strings.ToLower(r.FQDN)]; exists && cleanClient != "" && !strings.EqualFold(curClient.Name, cleanClient) {
+			rowDTO.AlreadyInClientName = curClient.Name
+		}
+		preview.Rows = append(preview.Rows, rowDTO)
+	}
+
+	for _, spec := range parsed.Clients {
+		cleanName := sanitiseSingleLine(spec.Name, 120)
+		if cleanName == "" || strings.EqualFold(cleanName, "Unassigned") {
+			continue
+		}
+		cleanHost := sanitiseSingleLine(spec.DNSHost, 120)
+		cleanNotes := sanitiseMultiLine(spec.Notes, 500)
+		if existing, ok := clientByLower[strings.ToLower(cleanName)]; ok && !existing.IsSystem {
+			preview.ExistingClients = append(preview.ExistingClients, ImportClientPreviewDTO{
+				ID:              existing.ID,
+				Name:            existing.Name,
+				DNSHost:         cleanHost,
+				Notes:           cleanNotes,
+				DomainCount:     spec.DomainCount,
+				IsNew:           false,
+				WillFillDNSHost: existing.DNSHost == "" && cleanHost != "",
+				WillFillNotes:   existing.Notes == "" && cleanNotes != "",
+			})
+		} else if !ok {
+			preview.NewClients = append(preview.NewClients, ImportClientPreviewDTO{
+				Name:        cleanName,
+				DNSHost:     cleanHost,
+				Notes:       cleanNotes,
+				DomainCount: spec.DomainCount,
+				IsNew:       true,
+			})
+		}
+	}
+
+	return preview, nil
+}
+
+// ImportDomainsFromFile re-validates imported rows, creates any missing clients (with DNS host and notes),
+// assigns new domains to their target clients, and runs authoritative DNS checks.
+func (s *CheckService) ImportDomainsFromFile(req ImportDomainsFileRequest) (CheckSummaryDTO, error) {
+	ctx := s.b.ctx
+	if len(req.Rows) == 0 {
+		return CheckSummaryDTO{}, errors.New("choose a file with at least one valid domain to import")
+	}
+
+	// Resolve fallback client for rows with a blank client column.
+	fallbackID := req.FallbackClientID
+	fallbackFlagOther := false
+	if fallbackID <= 0 {
+		unassigned, err := s.b.st.UnassignedClient(ctx)
+		if err != nil {
+			return CheckSummaryDTO{}, fmt.Errorf("load Unassigned client: %w", err)
+		}
+		fallbackID = unassigned.ID
+	} else {
+		c, err := s.b.st.GetClient(ctx, fallbackID)
+		if err != nil {
+			return CheckSummaryDTO{}, fmt.Errorf("load fallback client: %w", err)
+		}
+		fallbackFlagOther = !c.IsSystem
+	}
+
+	// Collect sanitised unique domains and first-seen client metadata.
+	type clientMeta struct {
+		name    string
+		dnsHost string
+		notes   string
+	}
+	clientMetaByLower := make(map[string]*clientMeta)
+	type cleanItem struct {
+		fqdn       string
+		clientKey  string
+		clientName string
+	}
+	items := make([]cleanItem, 0, len(req.Rows))
+	seenFQDN := make(map[string]struct{}, len(req.Rows))
+
+	for _, r := range req.Rows {
+		if len(items) >= limits.MaxDomainsPerBatch {
+			break
+		}
+		entry, reason := domain.CleanOne(r.FQDN)
+		if reason != "" {
+			continue
+		}
+		if _, dup := seenFQDN[entry.FQDN]; dup {
+			continue
+		}
+		seenFQDN[entry.FQDN] = struct{}{}
+
+		cName := sanitiseSingleLine(r.ClientName, 120)
+		if strings.EqualFold(cName, "Unassigned") {
+			cName = ""
+		}
+		cHost := sanitiseSingleLine(r.DNSHost, 120)
+		cNotes := sanitiseMultiLine(r.Notes, 500)
+		cKey := strings.ToLower(cName)
+		if cKey != "" {
+			meta := clientMetaByLower[cKey]
+			if meta == nil {
+				meta = &clientMeta{name: cName}
+				clientMetaByLower[cKey] = meta
+			}
+			if meta.dnsHost == "" && cHost != "" {
+				meta.dnsHost = cHost
+			}
+			if meta.notes == "" && cNotes != "" {
+				meta.notes = cNotes
+			}
+		}
+		items = append(items, cleanItem{
+			fqdn:       entry.FQDN,
+			clientKey:  cKey,
+			clientName: cName,
+		})
+	}
+	if len(items) == 0 {
+		return CheckSummaryDTO{}, errors.New("no valid domains found in the selected file")
+	}
+
+	// Create missing clients (with DNS host and notes) and fill blank metadata on existing clients.
+	resolvedClientID := make(map[string]int64, len(clientMetaByLower))
+	for key, meta := range clientMetaByLower {
+		existing, err := s.b.st.GetClientByName(ctx, meta.name)
+		if errors.Is(err, store.ErrNotFound) {
+			created, cerr := s.b.st.CreateClientWithDNSHost(ctx, meta.name, meta.dnsHost, meta.notes)
+			if cerr != nil {
+				return CheckSummaryDTO{}, fmt.Errorf("create client %q: %w", meta.name, cerr)
+			}
+			resolvedClientID[key] = created.ID
+			continue
+		}
+		if err != nil {
+			return CheckSummaryDTO{}, fmt.Errorf("lookup client %q: %w", meta.name, err)
+		}
+		resolvedClientID[key] = existing.ID
+		if !existing.IsSystem {
+			newHost := existing.DNSHost
+			newNotes := existing.Notes
+			changed := false
+			if newHost == "" && meta.dnsHost != "" {
+				newHost = meta.dnsHost
+				changed = true
+			}
+			if newNotes == "" && meta.notes != "" {
+				newNotes = meta.notes
+				changed = true
+			}
+			if changed {
+				if _, uerr := s.b.st.UpdateClientWithDNSHost(ctx, existing.ID, existing.Name, newHost, newNotes); uerr != nil {
+					return CheckSummaryDTO{}, fmt.Errorf("update client %q: %w", existing.Name, uerr)
+				}
+			}
+		}
+	}
+
+	targets := make([]domainBatchTarget, 0, len(items))
+	for _, it := range items {
+		cid := fallbackID
+		flagOther := fallbackFlagOther
+		if it.clientKey != "" {
+			cid = resolvedClientID[it.clientKey]
+			flagOther = true
+		}
+		targets = append(targets, domainBatchTarget{
+			fqdn:            it.fqdn,
+			targetClientID:  cid,
+			flagOtherClient: flagOther,
+		})
+	}
+	return s.runDomainTargets(targets)
 }
 
 // StartBulkCheck validates input, ensures domain rows exist under the chosen client (default Unassigned),
@@ -197,16 +492,36 @@ func (s *CheckService) MoveDomainsToClient(clientID int64, domainIDs []int64) er
 	return nil
 }
 
-func (s *CheckService) runDomainBatch(defaultClientID int64, flagExistingOtherClient bool, fqdns []string) (CheckSummaryDTO, error) {
-	ctx := s.b.ctx
+type domainBatchTarget struct {
+	fqdn            string
+	targetClientID  int64
+	flagOtherClient bool
+}
 
+func (s *CheckService) runDomainBatch(defaultClientID int64, flagExistingOtherClient bool, fqdns []string) (CheckSummaryDTO, error) {
 	if defaultClientID <= 0 {
-		unassigned, err := s.b.st.UnassignedClient(ctx)
+		unassigned, err := s.b.st.UnassignedClient(s.b.ctx)
 		if err != nil {
 			return CheckSummaryDTO{}, fmt.Errorf("load Unassigned client: %w", err)
 		}
 		defaultClientID = unassigned.ID
 	}
+	targets := make([]domainBatchTarget, 0, len(fqdns))
+	for _, fqdn := range fqdns {
+		targets = append(targets, domainBatchTarget{
+			fqdn:            fqdn,
+			targetClientID:  defaultClientID,
+			flagOtherClient: flagExistingOtherClient,
+		})
+	}
+	return s.runDomainTargets(targets)
+}
+
+func (s *CheckService) runDomainTargets(targets []domainBatchTarget) (CheckSummaryDTO, error) {
+	if s.b.IsUpdateInstalling() {
+		return CheckSummaryDTO{}, errors.New("an update is starting; wait for RecordReport to restart")
+	}
+	ctx := s.b.ctx
 
 	clients, _ := s.b.st.ListClients(ctx)
 	clientNames := make(map[int64]string, len(clients))
@@ -218,22 +533,24 @@ func (s *CheckService) runDomainBatch(defaultClientID int64, flagExistingOtherCl
 	confirmed := s.b.loadConfirmedDestinations(ctx)
 	concurrency := s.b.loadConcurrency(ctx)
 
-	domains := make([]store.Domain, 0, len(fqdns))
-	alreadyOther := make([]bool, 0, len(fqdns))
-	inputs := make([]check.DomainInput, 0, len(fqdns))
-	for _, fqdn := range fqdns {
-		dom, err := s.b.st.GetDomainByFQDN(ctx, fqdn)
+	domains := make([]store.Domain, 0, len(targets))
+	alreadyOther := make([]bool, 0, len(targets))
+	targetClientIDs := make([]int64, 0, len(targets))
+	inputs := make([]check.DomainInput, 0, len(targets))
+	for _, tgt := range targets {
+		dom, err := s.b.st.GetDomainByFQDN(ctx, tgt.fqdn)
 		otherClient := false
 		if errors.Is(err, store.ErrNotFound) {
-			dom, err = s.b.st.CreateDomain(ctx, defaultClientID, fqdn, fqdn)
-		} else if err == nil && flagExistingOtherClient && dom.ClientID != defaultClientID {
+			dom, err = s.b.st.CreateDomain(ctx, tgt.targetClientID, tgt.fqdn, tgt.fqdn)
+		} else if err == nil && tgt.flagOtherClient && dom.ClientID != tgt.targetClientID {
 			otherClient = true
 		}
 		if err != nil {
-			return CheckSummaryDTO{}, fmt.Errorf("prepare domain %s: %w", fqdn, err)
+			return CheckSummaryDTO{}, fmt.Errorf("prepare domain %s: %w", tgt.fqdn, err)
 		}
 		domains = append(domains, dom)
 		alreadyOther = append(alreadyOther, otherClient)
+		targetClientIDs = append(targetClientIDs, tgt.targetClientID)
 		inputs = append(inputs, s.b.buildDomainInput(ctx, dom, cfg, confirmed))
 	}
 
@@ -303,7 +620,7 @@ func (s *CheckService) runDomainBatch(defaultClientID int64, flagExistingOtherCl
 			}
 		}
 
-		summary.Results = append(summary.Results, CheckDomainResultDTO{
+		resItem := CheckDomainResultDTO{
 			DomainID:             dom.ID,
 			FQDN:                 dom.FQDN,
 			ClientID:             dom.ClientID,
@@ -320,7 +637,12 @@ func (s *CheckService) runDomainBatch(defaultClientID int64, flagExistingOtherCl
 			ErrorDetail:          out.ErrorDetail,
 			CheckedAt:            out.Record.CheckedAt.In(nowLocal.Location()).Format(time.RFC3339),
 			Findings:             out.Findings,
-		})
+		}
+		if alreadyOther[i] {
+			resItem.TargetClientID = targetClientIDs[i]
+			resItem.TargetClientName = clientNames[targetClientIDs[i]]
+		}
+		summary.Results = append(summary.Results, resItem)
 	}
 
 	sort.SliceStable(summary.Results, func(i, j int) bool {

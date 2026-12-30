@@ -174,8 +174,8 @@
     </p>
   </div>
   <div class="acts">
-    <button class="b" type="button" onclick={() => onNavigate('reports')}>Upload reports</button>
-    <button class="b p" type="button" onclick={() => onNavigate('check')}>Check domains</button>
+    <button class="b" type="button" onclick={() => onNavigate('reports')}>View reports</button>
+    <button class="b p" type="button" onclick={() => onNavigate('estate')}>Check domains</button>
   </div>
 </div>
 
@@ -205,12 +205,12 @@
   <section class="panel stack">
     <h2>No domains added yet</h2>
     <p class="dim">
-      Paste a client's domains on the Check screen to test SPF, DKIM and DMARC directly against their
-      nameservers, or add them in Estate.
+      Add a client's domains in Estate to test SPF, DKIM and DMARC directly against their
+      nameservers, or open Reports to upload DMARC aggregate reports.
     </p>
     <div class="acts">
-      <button class="b p" type="button" onclick={() => onNavigate('check')}>Check domains</button>
-      <button class="b" type="button" onclick={() => onOpenEstate?.('')}>Open Estate</button>
+      <button class="b p" type="button" onclick={() => onNavigate('estate')}>Check domains</button>
+      <button class="b" type="button" onclick={() => onNavigate('reports')}>View reports</button>
     </div>
   </section>
 {:else if data}

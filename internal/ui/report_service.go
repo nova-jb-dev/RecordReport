@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nova-jb-dev/RecordReport/internal/domain"
+	"github.com/nova-jb-dev/RecordReport/internal/export"
 	"github.com/nova-jb-dev/RecordReport/internal/report"
 	"github.com/nova-jb-dev/RecordReport/internal/sender"
 	"github.com/nova-jb-dev/RecordReport/internal/stage"
@@ -350,6 +351,9 @@ func spfDomainFromIdentityKey(key string) string {
 
 // PickAndImportReports opens a multi-file OS dialog and streams selected DMARC report files.
 func (s *ReportService) PickAndImportReports(activeDomainID int64) (ImportSummaryDTO, error) {
+	if s.b.IsUpdateInstalling() {
+		return ImportSummaryDTO{}, errors.New("an update is starting; wait for RecordReport to restart")
+	}
 	h := s.b.getHost()
 	if err := requireHost(h); err != nil {
 		return ImportSummaryDTO{}, err
@@ -368,6 +372,9 @@ func (s *ReportService) PickAndImportReports(activeDomainID int64) (ImportSummar
 
 // HandleDroppedFiles processes native OS WindowFilesDropped paths (B9).
 func (s *ReportService) HandleDroppedFiles(activeDomainID int64, paths []string) {
+	if s.b.IsUpdateInstalling() {
+		return
+	}
 	if !s.b.enterBG() {
 		return
 	}
@@ -1031,4 +1038,65 @@ func (s *ReportService) SplitSender(domainID, senderID int64, identityIDs []int6
 		return DomainReportsDTO{}, err
 	}
 	return s.GetDomainReports(domainID)
+}
+
+// ExportDomainReportCSV opens a native OS Save dialog and writes a formula-safe supplier CSV.
+// When detailed is false (Standard), it exports one grouped row per sender matching the app's table.
+// When detailed is true (Detailed), it breaks each sender down by source IP and reverse DNS.
+func (s *ReportService) ExportDomainReportCSV(domainID int64, detailed bool) (string, error) {
+	if domainID <= 0 {
+		return "", errors.New("invalid domain id")
+	}
+	h := s.b.getHost()
+	if err := requireHost(h); err != nil {
+		return "", err
+	}
+	dom, err := s.b.st.GetDomain(s.b.ctx, domainID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return "", errors.New("that domain has been removed")
+		}
+		return "", err
+	}
+	cfg := s.b.loadStageSettings(s.b.ctx)
+	safeDom := strings.ReplaceAll(dom.FQDN, ".", "-")
+	suffix := "standard"
+	if detailed {
+		suffix = "detailed"
+	}
+	defaultName := fmt.Sprintf("dmarc-report-%s-%s-%s.csv", safeDom, suffix, s.b.clk.NowLocal().Format("2006-01-02"))
+	dest, err := h.SaveFile(FileDialogOpts{
+		Title:       "Export DMARC report for supplier",
+		DefaultName: defaultName,
+		Filters: []FileFilter{
+			{DisplayName: "CSV file (*.csv)", Pattern: "*.csv"},
+		},
+	})
+	if err != nil || strings.TrimSpace(dest) == "" {
+		return "", err
+	}
+	if err := export.ExportDomainReportCSVToFile(s.b.ctx, s.b.st, s.b.clk, dom, cfg.ReportWindowDays, detailed, dest); err != nil {
+		return "", err
+	}
+	return dest, nil
+}
+
+// GetDomainReportTextSummary returns a plain-text supplier summary (Standard grouped or Detailed per-IP).
+func (s *ReportService) GetDomainReportTextSummary(domainID int64, detailed bool) (string, error) {
+	if domainID <= 0 {
+		return "", errors.New("invalid domain id")
+	}
+	dom, err := s.b.st.GetDomain(s.b.ctx, domainID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return "", errors.New("that domain has been removed")
+		}
+		return "", err
+	}
+	cfg := s.b.loadStageSettings(s.b.ctx)
+	data, err := export.BuildSupplierReport(s.b.ctx, s.b.st, s.b.clk, dom, cfg.ReportWindowDays)
+	if err != nil {
+		return "", err
+	}
+	return export.FormatSupplierReportText(data, detailed), nil
 }

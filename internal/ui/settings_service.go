@@ -13,6 +13,7 @@ import (
 	"github.com/nova-jb-dev/RecordReport/internal/limits"
 	"github.com/nova-jb-dev/RecordReport/internal/stage"
 	"github.com/nova-jb-dev/RecordReport/internal/store"
+	"github.com/nova-jb-dev/RecordReport/internal/update"
 )
 
 // SettingsService exposes application thresholds, DNS diagnostics, confirmed RUA destinations,
@@ -258,6 +259,9 @@ func (s *SettingsService) BackupDatabase() (string, error) {
 
 // RestoreDatabase opens an OS Open dialog, validates the backup file, and swaps it atomically (C9).
 func (s *SettingsService) RestoreDatabase() (bool, error) {
+	if s.b.IsUpdateInstalling() {
+		return false, errors.New("an update is starting; wait for RecordReport to restart")
+	}
 	h := s.b.getHost()
 	if err := requireHost(h); err != nil {
 		return false, err
@@ -335,4 +339,106 @@ func (s *SettingsService) ConfirmCloseApp() {
 	if wc, ok := s.b.getHost().(WindowCloser); ok {
 		wc.CloseWindow()
 	}
+}
+
+// GetUpdateState returns the current signed update status, version, last check info, and waiting update details.
+func (s *SettingsService) GetUpdateState() update.State {
+	mgr := s.b.getUpdater()
+	if mgr == nil {
+		return update.State{
+			CurrentVersion: appinfo.Version,
+			CheckDaily:     true,
+			Status:         "idle",
+			ReleasePageURL: update.PublicRepoURL + "/releases",
+		}
+	}
+	return mgr.State()
+}
+
+// SetCheckUpdatesDaily enables or disables the daily background update check.
+func (s *SettingsService) SetCheckUpdatesDaily(enabled bool) (update.State, error) {
+	mgr := s.b.getUpdater()
+	if mgr == nil {
+		return s.GetUpdateState(), errors.New("update checks are unavailable")
+	}
+	return mgr.SetCheckDaily(s.b.ctx, enabled)
+}
+
+// CheckForUpdatesNow manually checks GitHub Releases for a signed update and reports plain-English errors.
+func (s *SettingsService) CheckForUpdatesNow() (update.State, error) {
+	mgr := s.b.getUpdater()
+	if mgr == nil {
+		return s.GetUpdateState(), errors.New("update checks are unavailable")
+	}
+	return mgr.CheckNow(s.b.ctx, true)
+}
+
+// DismissUpdateBanner hides the top update banner for this session while keeping the taskbar dot and Settings access.
+func (s *SettingsService) DismissUpdateBanner() update.State {
+	mgr := s.b.getUpdater()
+	if mgr == nil {
+		return s.GetUpdateState()
+	}
+	return mgr.DismissBanner()
+}
+
+// DownloadUpdate begins downloading and SHA-256 verifying the signed Windows installer in the background.
+func (s *SettingsService) DownloadUpdate() (update.State, error) {
+	mgr := s.b.getUpdater()
+	if mgr == nil {
+		return s.GetUpdateState(), errors.New("update checks are unavailable")
+	}
+	st := mgr.State()
+	if !st.CanSelfUpdate {
+		return st, errors.New("this copy can't update itself; get the new version from the download page")
+	}
+	if !st.HasWaitingUpdate {
+		return st, errors.New("there is no newer version to download")
+	}
+	if st.Status == "downloading" || st.Status == "ready" || st.Status == "installing" {
+		return st, nil
+	}
+	if !s.b.enterBG() {
+		return st, errors.New("application is shutting down")
+	}
+	go func() {
+		defer s.b.leaveBG()
+		_, _ = mgr.StartDownload(s.b.ctx)
+	}()
+	st.Status = "downloading"
+	st.DownloadPercent = 0
+	st.Error = ""
+	st.BannerDismissed = false
+	return st, nil
+}
+
+// InstallUpdate refuses if any work is busy/unsaved, re-verifies SHA-256, starts the silent installer, and closes the app.
+func (s *SettingsService) InstallUpdate() error {
+	mgr := s.b.getUpdater()
+	if mgr == nil {
+		return errors.New("update checks are unavailable")
+	}
+	return mgr.LaunchInstall(s.b.BusyReasonForUpdate, func() {
+		s.b.SetHasUnsavedChanges(false)
+		if wc, ok := s.b.getHost().(WindowCloser); ok {
+			wc.CloseWindow()
+		}
+	})
+}
+
+// OpenUpdateReleasePage opens the validated GitHub release page ("What's new" / download page) in the default browser.
+func (s *SettingsService) OpenUpdateReleasePage() error {
+	mgr := s.b.getUpdater()
+	target := update.PublicRepoURL + "/releases"
+	if mgr != nil {
+		target = mgr.ReleasePageURL()
+	}
+	if !strings.HasPrefix(target, "https://") && !strings.HasPrefix(target, "http://127.0.0.1") && !strings.HasPrefix(target, "http://localhost") {
+		return errors.New("invalid release page URL")
+	}
+	opener, ok := s.b.getHost().(URLOpener)
+	if !ok || opener == nil {
+		return errors.New("browser launcher is unavailable")
+	}
+	return opener.OpenURL(target)
 }

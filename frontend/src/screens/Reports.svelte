@@ -39,6 +39,33 @@
   let mergeTargetId = $state(0);
   let splitSelected = $state<Record<number, boolean>>({});
   let busy = $state(false);
+  const EXPORT_MODE_KEY = 'recordreport.supplierExportDetailed';
+
+  function loadExportDetailed(): boolean {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        return localStorage.getItem(EXPORT_MODE_KEY) === 'detailed';
+      }
+    } catch {
+      // Ignore storage unavailability in restricted environments.
+    }
+    return false;
+  }
+
+  let exporting = $state(false);
+  let copyingSummary = $state(false);
+  let exportDetailed = $state(loadExportDetailed());
+
+  function toggleExportMode() {
+    exportDetailed = !exportDetailed;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(EXPORT_MODE_KEY, exportDetailed ? 'detailed' : 'standard');
+      }
+    } catch {
+      // Ignore storage unavailability in restricted environments.
+    }
+  }
 
   async function refresh(targetId = domainId) {
     loading = true;
@@ -182,6 +209,41 @@
     (reportsData?.senders ?? []).some((s) => s.classification === 'genuine'),
   );
 
+  async function exportSupplierCSV() {
+    if (!reportsData || exporting || !getAPI().exportDomainReportCSV) return;
+    exporting = true;
+    try {
+      const savedPath = await getAPI().exportDomainReportCSV!(
+        reportsData.domainId,
+        exportDetailed,
+      );
+      if (savedPath) {
+        onToast('Report exported');
+      }
+    } catch (e) {
+      onToast(errorMessage(e));
+    } finally {
+      exporting = false;
+    }
+  }
+
+  async function copySupplierSummary() {
+    if (!reportsData || copyingSummary || !getAPI().getDomainReportTextSummary) return;
+    copyingSummary = true;
+    try {
+      const text = await getAPI().getDomainReportTextSummary!(
+        reportsData.domainId,
+        exportDetailed,
+      );
+      await navigator.clipboard.writeText(text);
+      onToast('Summary copied');
+    } catch (e) {
+      onToast(errorMessage(e));
+    } finally {
+      copyingSummary = false;
+    }
+  }
+
   function authLabel(st: string): string {
     switch (st) {
       case 'matches':
@@ -211,7 +273,7 @@
     </div>
     <div class="acts">
       <button class="b" type="button" onclick={() => uploadAreaRef?.pickFiles()}>Upload reports</button>
-      <button class="b p" type="button" onclick={() => onNavigate('check')}>Check domains</button>
+      <button class="b p" type="button" onclick={() => onNavigate('estate')}>Open Estate</button>
     </div>
   </div>
   <ReportUploadArea
@@ -460,6 +522,55 @@
         </tbody>
       </table>
     {/if}
+  </section>
+
+  <section class="panel mt-20">
+    <div class="export-bar">
+      <div class="export-bar-left">
+        <div>
+          <h2>Export report for supplier</h2>
+          <p class="dim sm mt-8">
+            {#if !exportDetailed}
+              Standard: one row per sender matching the table above, plus days covered.
+            {:else}
+              Detailed: broken down by every source IP and reverse DNS, plus days covered.
+            {/if}
+          </p>
+        </div>
+        <div class="toggle-wrap">
+          <span class={!exportDetailed ? 'on-label' : ''}>Standard</span>
+          <button
+            class="pill-switch"
+            type="button"
+            role="switch"
+            aria-checked={exportDetailed}
+            aria-label="Detailed export (split by source IP)"
+            onclick={toggleExportMode}
+          >
+            <span class="knob" aria-hidden="true"></span>
+          </button>
+          <span class={exportDetailed ? 'on-label' : ''}>Detailed</span>
+        </div>
+      </div>
+      <div class="acts">
+        <button
+          class="b"
+          type="button"
+          disabled={copyingSummary || reportsData.senders.length === 0}
+          onclick={copySupplierSummary}
+        >
+          {copyingSummary ? 'Copying...' : 'Copy summary'}
+        </button>
+        <button
+          class="b p"
+          type="button"
+          disabled={exporting || reportsData.senders.length === 0}
+          onclick={exportSupplierCSV}
+        >
+          {exporting ? 'Exporting...' : 'Export report (CSV)'}
+        </button>
+      </div>
+    </div>
   </section>
 {/if}
 

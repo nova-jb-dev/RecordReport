@@ -13,6 +13,7 @@ import (
 type Client struct {
 	ID        int64
 	Name      string
+	DNSHost   string
 	Notes     string
 	IsSystem  bool
 	CreatedAt time.Time
@@ -278,8 +279,8 @@ func (s *Store) UnassignedClient(ctx context.Context) (Client, error) {
 	var isSys int
 	var created, updated string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, name, notes, is_system, created_at, updated_at FROM clients WHERE is_system = 1 LIMIT 1`,
-	).Scan(&c.ID, &c.Name, &c.Notes, &isSys, &created, &updated)
+		`SELECT id, name, dns_host, notes, is_system, created_at, updated_at FROM clients WHERE is_system = 1 LIMIT 1`,
+	).Scan(&c.ID, &c.Name, &c.DNSHost, &c.Notes, &isSys, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Client{}, ErrNotFound
 	}
@@ -303,8 +304,8 @@ func (s *Store) GetClient(ctx context.Context, id int64) (Client, error) {
 	var isSys int
 	var created, updated string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, name, notes, is_system, created_at, updated_at FROM clients WHERE id = ?`, id,
-	).Scan(&c.ID, &c.Name, &c.Notes, &isSys, &created, &updated)
+		`SELECT id, name, dns_host, notes, is_system, created_at, updated_at FROM clients WHERE id = ?`, id,
+	).Scan(&c.ID, &c.Name, &c.DNSHost, &c.Notes, &isSys, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Client{}, ErrNotFound
 	}
@@ -317,8 +318,42 @@ func (s *Store) GetClient(ctx context.Context, id int64) (Client, error) {
 	return c, nil
 }
 
-// CreateClient inserts a new user client.
+// GetClientByName fetches one client case-insensitively by name.
+func (s *Store) GetClientByName(ctx context.Context, name string) (Client, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.db == nil {
+		return Client{}, ErrClosed
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Client{}, ErrNotFound
+	}
+	var c Client
+	var isSys int
+	var created, updated string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT id, name, dns_host, notes, is_system, created_at, updated_at FROM clients WHERE name = ? COLLATE NOCASE LIMIT 1`, name,
+	).Scan(&c.ID, &c.Name, &c.DNSHost, &c.Notes, &isSys, &created, &updated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Client{}, ErrNotFound
+	}
+	if err != nil {
+		return Client{}, err
+	}
+	c.IsSystem = isSys == 1
+	c.CreatedAt = parseTime(created)
+	c.UpdatedAt = parseTime(updated)
+	return c, nil
+}
+
+// CreateClient inserts a new user client with an empty DNS host.
 func (s *Store) CreateClient(ctx context.Context, name, notes string) (Client, error) {
+	return s.CreateClientWithDNSHost(ctx, name, "", notes)
+}
+
+// CreateClientWithDNSHost inserts a new user client with optional DNS host and notes.
+func (s *Store) CreateClientWithDNSHost(ctx context.Context, name, dnsHost, notes string) (Client, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.db == nil {
@@ -328,11 +363,13 @@ func (s *Store) CreateClient(ctx context.Context, name, notes string) (Client, e
 	if name == "" {
 		return Client{}, errors.New("client name is required")
 	}
+	dnsHost = strings.TrimSpace(dnsHost)
+	notes = strings.TrimSpace(notes)
 	now := s.clk.NowUTC()
 	nowStr := formatTime(now)
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO clients (name, notes, is_system, created_at, updated_at) VALUES (?, ?, 0, ?, ?)`,
-		name, strings.TrimSpace(notes), nowStr, nowStr,
+		`INSERT INTO clients (name, dns_host, notes, is_system, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)`,
+		name, dnsHost, notes, nowStr, nowStr,
 	)
 	if err != nil {
 		if isUniqueErr(err) {
@@ -344,11 +381,20 @@ func (s *Store) CreateClient(ctx context.Context, name, notes string) (Client, e
 	if err != nil {
 		return Client{}, err
 	}
-	return Client{ID: id, Name: name, Notes: strings.TrimSpace(notes), IsSystem: false, CreatedAt: now, UpdatedAt: now}, nil
+	return Client{ID: id, Name: name, DNSHost: dnsHost, Notes: notes, IsSystem: false, CreatedAt: now, UpdatedAt: now}, nil
 }
 
-// UpdateClient renames or updates notes for a non-system client.
+// UpdateClient renames or updates notes for a non-system client while keeping its existing DNS host.
 func (s *Store) UpdateClient(ctx context.Context, id int64, name, notes string) (Client, error) {
+	existing, err := s.GetClient(ctx, id)
+	if err != nil {
+		return Client{}, err
+	}
+	return s.UpdateClientWithDNSHost(ctx, id, name, existing.DNSHost, notes)
+}
+
+// UpdateClientWithDNSHost updates name, DNS host, and notes for a non-system client.
+func (s *Store) UpdateClientWithDNSHost(ctx context.Context, id int64, name, dnsHost, notes string) (Client, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.db == nil {
@@ -369,10 +415,12 @@ func (s *Store) UpdateClient(ctx context.Context, id int64, name, notes string) 
 	if name == "" {
 		return Client{}, errors.New("client name is required")
 	}
+	dnsHost = strings.TrimSpace(dnsHost)
+	notes = strings.TrimSpace(notes)
 	now := s.clk.NowUTC()
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE clients SET name = ?, notes = ?, updated_at = ? WHERE id = ?`,
-		name, strings.TrimSpace(notes), formatTime(now), id,
+		`UPDATE clients SET name = ?, dns_host = ?, notes = ?, updated_at = ? WHERE id = ?`,
+		name, dnsHost, notes, formatTime(now), id,
 	)
 	if err != nil {
 		if isUniqueErr(err) {
@@ -380,7 +428,7 @@ func (s *Store) UpdateClient(ctx context.Context, id int64, name, notes string) 
 		}
 		return Client{}, err
 	}
-	return Client{ID: id, Name: name, Notes: strings.TrimSpace(notes), IsSystem: false, CreatedAt: parseTime(created), UpdatedAt: now}, nil
+	return Client{ID: id, Name: name, DNSHost: dnsHost, Notes: notes, IsSystem: false, CreatedAt: parseTime(created), UpdatedAt: now}, nil
 }
 
 // DeleteClient deletes a non-system client and cascades all owned domains and report data.
@@ -457,7 +505,7 @@ func (s *Store) ListClients(ctx context.Context) ([]Client, error) {
 		return nil, ErrClosed
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, name, notes, is_system, created_at, updated_at FROM clients ORDER BY is_system ASC, name COLLATE NOCASE ASC`,
+		`SELECT id, name, dns_host, notes, is_system, created_at, updated_at FROM clients ORDER BY is_system ASC, name COLLATE NOCASE ASC`,
 	)
 	if err != nil {
 		return nil, err
@@ -468,7 +516,7 @@ func (s *Store) ListClients(ctx context.Context) ([]Client, error) {
 		var c Client
 		var isSys int
 		var created, updated string
-		if err := rows.Scan(&c.ID, &c.Name, &c.Notes, &isSys, &created, &updated); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.DNSHost, &c.Notes, &isSys, &created, &updated); err != nil {
 			return nil, err
 		}
 		c.IsSystem = isSys == 1

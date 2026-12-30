@@ -23,6 +23,7 @@ import (
 	"github.com/nova-jb-dev/RecordReport/internal/sender"
 	"github.com/nova-jb-dev/RecordReport/internal/stage"
 	"github.com/nova-jb-dev/RecordReport/internal/store"
+	"github.com/nova-jb-dev/RecordReport/internal/update"
 )
 
 // FileFilter describes an OS dialog extension filter.
@@ -49,6 +50,16 @@ type Host interface {
 // WindowCloser is an optional capability implemented by Host implementations that manage a desktop window.
 type WindowCloser interface {
 	CloseWindow()
+}
+
+// URLOpener is an optional capability implemented by Host implementations that can open HTTPS links in the browser.
+type URLOpener interface {
+	OpenURL(rawURL string) error
+}
+
+// TaskbarOverlay is an optional capability implemented by Windows hosts to show a red dot on the taskbar button.
+type TaskbarOverlay interface {
+	SetTaskbarUpdateDot(show bool)
 }
 
 // Backend holds shared dependencies and active-task coordination across the five UI services.
@@ -97,6 +108,9 @@ type Backend struct {
 
 	activeDomainMu sync.RWMutex
 	activeDomainID int64
+
+	updMu   sync.RWMutex
+	updater *update.Manager
 }
 
 // NewBackend creates a Backend wired to the SQLite store, DNS resolver, clock, logger, and app paths.
@@ -136,8 +150,125 @@ func NewBackend(
 // SetHost attaches the Wails desktop shell host once the app/window is created.
 func (b *Backend) SetHost(h Host) {
 	b.hostMu.Lock()
-	defer b.hostMu.Unlock()
 	b.host = h
+	b.hostMu.Unlock()
+	b.syncTaskbarUpdateDot()
+}
+
+// ConfigureUpdater initialises the signed self-update manager using compile-time embedded public keys.
+func (b *Backend) ConfigureUpdater(embeddedKeys string) error {
+	downloadDir := ""
+	if b.paths.RootDir != "" {
+		downloadDir = b.paths.RootDir + "/update"
+	}
+	mgr, err := update.NewManager(b.ctx, update.Config{
+		Store:        b.st,
+		Clock:        b.clk,
+		DownloadDir:  downloadDir,
+		EmbeddedKeys: embeddedKeys,
+		OnStateChange: func(st update.State) {
+			b.emit("app:update-state", st)
+			if tb, ok := b.getHost().(TaskbarOverlay); ok {
+				tb.SetTaskbarUpdateDot(st.HasWaitingUpdate)
+			}
+		},
+	})
+	if err != nil {
+		return err
+	}
+	b.SetUpdater(mgr)
+	return nil
+}
+
+// SetUpdater attaches an update.Manager (used by production startup and offline unit tests).
+func (b *Backend) SetUpdater(mgr *update.Manager) {
+	b.updMu.Lock()
+	b.updater = mgr
+	b.updMu.Unlock()
+	b.syncTaskbarUpdateDot()
+}
+
+func (b *Backend) getUpdater() *update.Manager {
+	b.updMu.RLock()
+	defer b.updMu.RUnlock()
+	return b.updater
+}
+
+// SyncTaskbarUpdateDot pushes the current waiting-update red-dot state to the Windows taskbar button.
+func (b *Backend) SyncTaskbarUpdateDot() {
+	b.syncTaskbarUpdateDot()
+}
+
+func (b *Backend) syncTaskbarUpdateDot() {
+	mgr := b.getUpdater()
+	if mgr == nil {
+		return
+	}
+	if tb, ok := b.getHost().(TaskbarOverlay); ok {
+		tb.SetTaskbarUpdateDot(mgr.State().HasWaitingUpdate)
+	}
+}
+
+// StartUpdateScheduler starts the quiet background daily update check (short startup delay + hourly 24h check).
+func (b *Backend) StartUpdateScheduler() {
+	mgr := b.getUpdater()
+	if mgr == nil {
+		return
+	}
+	if !b.enterBG() {
+		return
+	}
+	go func() {
+		defer b.leaveBG()
+		initial := time.NewTimer(10 * time.Second)
+		defer initial.Stop()
+		select {
+		case <-b.ctx.Done():
+			return
+		case <-initial.C:
+			mgr.CheckIfDue(b.ctx)
+		}
+		ticker := time.NewTicker(1 * time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-b.ctx.Done():
+				return
+			case <-ticker.C:
+				mgr.CheckIfDue(b.ctx)
+			}
+		}
+	}()
+}
+
+// IsUpdateInstalling reports whether a verified installer launch has started and new work must be refused.
+func (b *Backend) IsUpdateInstalling() bool {
+	mgr := b.getUpdater()
+	return mgr != nil && mgr.IsInstalling()
+}
+
+// BusyReasonForUpdate returns a plain-English reason if closing for an update would lose work, or "" if safe.
+func (b *Backend) BusyReasonForUpdate() string {
+	if b.HasUnsavedChanges() {
+		return "Save or discard your unsaved changes before updating."
+	}
+	b.checkMu.Lock()
+	checkBusy := b.checkCancel != nil
+	b.checkMu.Unlock()
+	if checkBusy {
+		return "Wait for the current DNS check to finish (or cancel it) before updating."
+	}
+	b.importMu.Lock()
+	importBusy := len(b.importQueue) > 0 || b.uploadProgress != nil
+	unknownCount := len(b.pendingUnknown)
+	b.importMu.Unlock()
+	if importBusy {
+		return "Wait for the current DMARC report upload to finish (or cancel it) before updating."
+	}
+	if unknownCount > 0 {
+		return "Finish adding or ignoring the unknown domains on the Reports screen before updating."
+	}
+	return ""
 }
 
 func (b *Backend) getHost() Host {
@@ -486,6 +617,7 @@ func (b *Backend) Shutdown(timeout time.Duration) {
 	case <-done:
 	case <-time.After(timeout):
 	}
+	CleanupWindowsTaskbarIcon()
 }
 
 // SetThirdPartyNotices stores embedded full third-party notice texts for Settings -> Licences.

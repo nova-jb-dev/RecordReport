@@ -1,0 +1,6 @@
+# Public ECDSA P-256 keys (base64 SubjectPublicKeyInfo) trusted to sign RecordReport updates.
+# Main key first, spare key second. Built into the binary at compile time; never read from disk.
+# Main
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEinUYhhuTQBh50yYv1kTEE4yBkeiP6jNrhW3YX0W1O0yV7+4aAQIBXutpb0ygrRdfRfh57oeEKM7LeUgayVk1kQ==
+# Spare
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQjZQ2RmklZASSROvxNZvBBi7vk3nmNtHR78RgIMtzS9GRaDiu/LPfuThysJIJDcVXii3LW4yHWhm83Lh6zSAkg==

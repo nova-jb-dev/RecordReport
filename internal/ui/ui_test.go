@@ -203,7 +203,7 @@ func TestUIServices_DashboardCheckDomainReportsAndSettings(t *testing.T) {
 	if err := env.dash.DeleteClient(unassigned.ID); err == nil {
 		t.Fatal("DeleteClient must refuse Unassigned")
 	}
-	client, err := env.dash.CreateClient("Northgate Motors", "Main client")
+	client, err := env.dash.CreateClient("Northgate Motors", "Main client", "")
 	if err != nil {
 		t.Fatalf("CreateClient: %v", err)
 	}
@@ -316,7 +316,7 @@ func TestUIServices_FullInventedReportCycle(t *testing.T) {
 	env.dnsSrv.SetPTR("10.2.0.192.in-addr.arpa", "mail-uk1.outbound.protection.outlook.com")
 	env.dnsSrv.SetA("mail-uk1.outbound.protection.outlook.com", "192.0.2.10")
 
-	client, err := env.dash.CreateClient("Northgate Fleet", "")
+	client, err := env.dash.CreateClient("Northgate Fleet", "", "")
 	if err != nil {
 		t.Fatalf("CreateClient: %v", err)
 	}
@@ -1173,14 +1173,14 @@ func TestN7AndEstateBackend_NotesEstateClientCheckAndMove(t *testing.T) {
 
 	// N7: multiline notes up to 500 chars preserved and plain text kept intact.
 	longNote := "Line one\r\nLine two <script>alert(1)</script>\n" + strings.Repeat("x", 500)
-	c1, err := e.dash.CreateClient("Beta Ltd", "First line\nSecond line")
+	c1, err := e.dash.CreateClient("Beta Ltd", "First line\nSecond line", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if c1.Notes != "First line\nSecond line" {
 		t.Fatalf("CreateClient notes = %q", c1.Notes)
 	}
-	c2, err := e.dash.CreateClient("Alpha Co <b>", longNote)
+	c2, err := e.dash.CreateClient("Alpha Co <b>", longNote, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1341,18 +1341,18 @@ func TestChecks_Scale200Clients2000DomainsHTMLAndEmptyClient(t *testing.T) {
 	e := newUITestEnv(t)
 
 	// 1. HTML-containing client name and note + zero-domain client.
-	htmlClient, err := e.dash.CreateClient(`Acme <script>alert("xss")</script> Ltd`, "Line 1 <img src=x onerror=alert(1)>\nLine 2 & Co")
+	htmlClient, err := e.dash.CreateClient(`Acme <script>alert("xss")</script> Ltd`, "Line 1 <img src=x onerror=alert(1)>\nLine 2 & Co", "")
 	if err != nil {
 		t.Fatalf("CreateClient HTML: %v", err)
 	}
-	emptyClient, err := e.dash.CreateClient("Zero Domains Client", "No domains assigned yet.")
+	emptyClient, err := e.dash.CreateClient("Zero Domains Client", "No domains assigned yet.", "")
 	if err != nil {
 		t.Fatalf("CreateClient empty: %v", err)
 	}
 
 	clientIDs := []int64{htmlClient.ID}
 	for i := 2; i < 200; i++ {
-		c, cerr := e.dash.CreateClient(fmt.Sprintf("Client %03d", i), fmt.Sprintf("Note line 1 for client %d\nChange window: Friday", i))
+		c, cerr := e.dash.CreateClient(fmt.Sprintf("Client %03d", i), fmt.Sprintf("Note line 1 for client %d\nChange window: Friday", i), "")
 		if cerr != nil {
 			t.Fatalf("CreateClient %d: %v", i, cerr)
 		}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import Modal from '../components/Modal.svelte';
   import Tag from '../components/Tag.svelte';
-  import { errorMessage, getAPI } from '../lib/api';
+  import { errorMessage, getAPI, type UpdateStateDTO } from '../lib/api';
   import { setDirtySource } from '../lib/dirty';
   import { applyTheme, normalizeAppearance, type AppearanceMode } from '../lib/theme';
   import type { ConfirmedDestination } from '../../bindings/github.com/nova-jb-dev/RecordReport/internal/store';
@@ -42,6 +42,9 @@
   let licencesText = $state('');
   let licencesLoading = $state(false);
   let loadError = $state('');
+  let updateState = $state<UpdateStateDTO | null>(null);
+  let checkingUpdates = $state(false);
+  let updateBusy = $state(false);
 
   function syncForm(s: SettingsDTO) {
     settings = s;
@@ -78,8 +81,12 @@
   async function load() {
     loadError = '';
     try {
-      const s = await getAPI().getSettings();
+      const [s, u] = await Promise.all([
+        getAPI().getSettings(),
+        getAPI().getUpdateState ? getAPI().getUpdateState!() : Promise.resolve(null),
+      ]);
       syncForm(s);
+      if (u) updateState = u;
     } catch (e) {
       loadError = errorMessage(e);
     }
@@ -87,7 +94,87 @@
 
   $effect(() => {
     void load();
+    const off = getAPI().onEvent('app:update-state', (payload) => {
+      updateState = payload as UpdateStateDTO;
+    });
+    return () => off();
   });
+
+  function formatCheckedTime(iso?: string): string {
+    if (!iso) return 'Not checked yet';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    const datePart = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const timePart = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+    return `${datePart} at ${timePart}`;
+  }
+
+  function formatSentence(text?: string): string {
+    const t = (text ?? '').trim();
+    if (!t) return '';
+    const capped = t[0].toUpperCase() + t.slice(1);
+    return /[.!?]$/.test(capped) ? capped : `${capped}.`;
+  }
+
+  async function toggleCheckDaily() {
+    if (!updateState || !getAPI().setCheckUpdatesDaily || updateBusy) return;
+    updateBusy = true;
+    try {
+      updateState = await getAPI().setCheckUpdatesDaily!(!updateState.checkDaily);
+    } catch (err) {
+      onToast(errorMessage(err));
+    } finally {
+      updateBusy = false;
+    }
+  }
+
+  async function checkUpdatesNow() {
+    if (checkingUpdates || !getAPI().checkForUpdatesNow) return;
+    checkingUpdates = true;
+    try {
+      updateState = await getAPI().checkForUpdatesNow!();
+    } catch (err) {
+      if (getAPI().getUpdateState) {
+        updateState = await getAPI().getUpdateState!();
+      }
+      onToast(errorMessage(err));
+    } finally {
+      checkingUpdates = false;
+    }
+  }
+
+  async function downloadUpdate() {
+    if (updateBusy || !getAPI().downloadUpdate) return;
+    updateBusy = true;
+    try {
+      updateState = await getAPI().downloadUpdate!();
+    } catch (err) {
+      onToast(errorMessage(err));
+    } finally {
+      updateBusy = false;
+    }
+  }
+
+  async function installUpdate() {
+    if (updateBusy || !getAPI().installUpdate) return;
+    updateBusy = true;
+    try {
+      await getAPI().installUpdate!();
+    } catch (err) {
+      onToast(errorMessage(err));
+    } finally {
+      updateBusy = false;
+    }
+  }
+
+  async function openUpdatePage() {
+    if (!getAPI().openUpdateReleasePage) return;
+    try {
+      await getAPI().openUpdateReleasePage!();
+    } catch (err) {
+      onToast(errorMessage(err));
+    }
+  }
 
   async function changeAppearance(nextMode: string) {
     const clean = applyTheme(nextMode);
@@ -253,6 +340,91 @@
       {/each}
     </div>
   </div>
+</section>
+
+<section class="panel mb-20">
+  <div class="set first">
+    <div>
+      <b>Updates</b><br />
+      <span class="dim sm">
+        Version {updateState?.currentVersion || settings?.appVersion || '0.1.1'}.
+        {#if updateState?.lastResult}
+          {formatSentence(updateState.lastResult)}
+        {/if}
+        {#if updateState?.lastCheckedAt}
+          Last checked: {formatCheckedTime(updateState.lastCheckedAt)}.
+        {:else}
+          Not checked yet.
+        {/if}
+      </span>
+    </div>
+    <div class="acts">
+      <div class="toggle-wrap">
+        <span class={updateState?.checkDaily !== false ? 'on-label' : ''}>Check once a day</span>
+        <button
+          class="pill-switch"
+          type="button"
+          role="switch"
+          aria-checked={updateState?.checkDaily !== false}
+          aria-label="Check for updates once a day"
+          disabled={updateBusy}
+          onclick={toggleCheckDaily}
+        >
+          <span class="knob" aria-hidden="true"></span>
+        </button>
+      </div>
+      <button
+        class="b"
+        type="button"
+        disabled={checkingUpdates || updateState?.status === 'downloading' || updateState?.status === 'installing'}
+        onclick={checkUpdatesNow}
+      >
+        {checkingUpdates || updateState?.status === 'checking' ? 'Checking...' : 'Check now'}
+      </button>
+    </div>
+  </div>
+
+  {#if updateState?.hasWaitingUpdate}
+    <div class="banner ok-box mt-14">
+      <div class="stack">
+        {#if updateState.status === 'downloading'}
+          <span class="sm"><b>Downloading version {updateState.availableVersion}... ({updateState.downloadPercent}%)</b></span>
+          <progress class="progress-bar" max={100} value={updateState.downloadPercent}></progress>
+        {:else if updateState.status === 'ready'}
+          <span class="sm"><b>Version {updateState.availableVersion} is ready. RecordReport will close, update and open again.</b></span>
+        {:else if updateState.status === 'installing'}
+          <span class="sm"><b>Starting update to version {updateState.availableVersion}...</b></span>
+        {:else}
+          <span class="sm"><b>Version {updateState.availableVersion} is available.</b> Updates are verified against embedded public keys before installation.</span>
+        {/if}
+        {#if updateState.error}
+          <span class="sm txt-bad">{updateState.error}</span>
+        {/if}
+      </div>
+      <div class="acts">
+        <button class="b t sm-btn" type="button" onclick={openUpdatePage}>What's new</button>
+        {#if updateState.status === 'ready'}
+          <button class="b p sm-btn" type="button" disabled={updateBusy} onclick={installUpdate}>
+            Update and restart
+          </button>
+        {:else if updateState.status === 'available'}
+          {#if updateState.canSelfUpdate}
+            <button class="b p sm-btn" type="button" disabled={updateBusy} onclick={downloadUpdate}>
+              Download update
+            </button>
+          {:else}
+            <button class="b p sm-btn" type="button" onclick={openUpdatePage}>
+              Go to download page
+            </button>
+          {/if}
+        {/if}
+      </div>
+    </div>
+  {:else if updateState?.error}
+    <div class="banner warn-box mt-14" role="status">
+      <span class="sm">{updateState.error}</span>
+    </div>
+  {/if}
 </section>
 
 <form class="panel" onsubmit={save}>

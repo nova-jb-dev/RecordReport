@@ -49,6 +49,7 @@ func (s *DashboardService) GetDashboard() (DashboardData, error) {
 		clientDTOs = append(clientDTOs, ClientDTO{
 			ID:          c.ID,
 			Name:        c.Name,
+			DNSHost:     c.DNSHost,
 			Notes:       c.Notes,
 			IsSystem:    c.IsSystem,
 			DomainCount: domainCountByClient[c.ID],
@@ -316,6 +317,7 @@ func (s *DashboardService) GetEstate() (EstateData, error) {
 		clientDTOs = append(clientDTOs, ClientDTO{
 			ID:          c.ID,
 			Name:        c.Name,
+			DNSHost:     c.DNSHost,
 			Notes:       c.Notes,
 			IsSystem:    c.IsSystem,
 			DomainCount: len(list),
@@ -323,6 +325,7 @@ func (s *DashboardService) GetEstate() (EstateData, error) {
 		grp := EstateClientGroup{
 			ID:          c.ID,
 			Name:        c.Name,
+			DNSHost:     c.DNSHost,
 			Notes:       c.Notes,
 			IsSystem:    c.IsSystem,
 			DomainCount: len(list),
@@ -445,6 +448,7 @@ func (s *DashboardService) GetClient(clientID int64) (ClientDetailDTO, error) {
 	return ClientDetailDTO{
 		ID:            c.ID,
 		Name:          c.Name,
+		DNSHost:       c.DNSHost,
 		Notes:         c.Notes,
 		IsSystem:      c.IsSystem,
 		DomainCount:   len(domRows),
@@ -542,8 +546,8 @@ func uncheckedOrStageLabel(currentStage string, hasCheck bool) string {
 	return stage.StageLabel(currentStage)
 }
 
-// CreateClient adds a new named client group.
-func (s *DashboardService) CreateClient(name, notes string) (ClientDTO, error) {
+// CreateClient adds a new named client group with optional notes and DNS host.
+func (s *DashboardService) CreateClient(name, notes, dnsHost string) (ClientDTO, error) {
 	cleanName := sanitiseSingleLine(name, 120)
 	if cleanName == "" {
 		return ClientDTO{}, errors.New("client name is required")
@@ -551,21 +555,23 @@ func (s *DashboardService) CreateClient(name, notes string) (ClientDTO, error) {
 	if strings.EqualFold(cleanName, "Unassigned") {
 		return ClientDTO{}, store.ErrSystemClient
 	}
+	cleanDNSHost := sanitiseSingleLine(dnsHost, 120)
 	cleanNotes := sanitiseMultiLine(notes, 500)
-	c, err := s.b.st.CreateClient(s.b.ctx, cleanName, cleanNotes)
+	c, err := s.b.st.CreateClientWithDNSHost(s.b.ctx, cleanName, cleanDNSHost, cleanNotes)
 	if err != nil {
 		return ClientDTO{}, err
 	}
 	return ClientDTO{
 		ID:       c.ID,
 		Name:     c.Name,
+		DNSHost:  c.DNSHost,
 		Notes:    c.Notes,
 		IsSystem: c.IsSystem,
 	}, nil
 }
 
-// UpdateClient renames or updates notes for a non-system client.
-func (s *DashboardService) UpdateClient(id int64, name, notes string) (ClientDTO, error) {
+// UpdateClient renames or updates notes and DNS host for a non-system client.
+func (s *DashboardService) UpdateClient(id int64, name, notes, dnsHost string) (ClientDTO, error) {
 	if id <= 0 {
 		return ClientDTO{}, errors.New("invalid client id")
 	}
@@ -573,14 +579,16 @@ func (s *DashboardService) UpdateClient(id int64, name, notes string) (ClientDTO
 	if cleanName == "" {
 		return ClientDTO{}, errors.New("client name is required")
 	}
+	cleanDNSHost := sanitiseSingleLine(dnsHost, 120)
 	cleanNotes := sanitiseMultiLine(notes, 500)
-	c, err := s.b.st.UpdateClient(s.b.ctx, id, cleanName, cleanNotes)
+	c, err := s.b.st.UpdateClientWithDNSHost(s.b.ctx, id, cleanName, cleanDNSHost, cleanNotes)
 	if err != nil {
 		return ClientDTO{}, err
 	}
 	return ClientDTO{
 		ID:       c.ID,
 		Name:     c.Name,
+		DNSHost:  c.DNSHost,
 		Notes:    c.Notes,
 		IsSystem: c.IsSystem,
 	}, nil
