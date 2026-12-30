@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import Icon from './Icon.svelte';
   import { setDirtySource } from '../lib/dirty';
 
@@ -97,7 +97,7 @@
         dlg.focus();
       }
     };
-    const raf = requestAnimationFrame(focusInside);
+    untrack(focusInside);
 
     const onCancel = (e: Event) => {
       e.preventDefault();
@@ -135,7 +135,6 @@
     dlg.addEventListener('cancel', onCancel);
     window.addEventListener('keydown', onKeyDown, true);
     return () => {
-      cancelAnimationFrame(raf);
       dlg.removeEventListener('cancel', onCancel);
       window.removeEventListener('keydown', onKeyDown, true);
       if (dlg.open) {
