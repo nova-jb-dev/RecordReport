@@ -218,6 +218,101 @@ func DomainNeedsReportAddress(dom store.Domain, chk store.CheckRecord, hasChk bo
 	return CheckNeedsReportAddress(chk)
 }
 
+// DisplayDMARCStatus computes the refined DMARC badge status ("ok", "mon", "norua", "warn",
+// "rev", "fail", "off", "err") and whether a valid DMARC record is missing a usable rua URI.
+// It works on both newly checked and previously stored checks without requiring a DB migration.
+func DisplayDMARCStatus(chk store.CheckRecord, hasChk bool) (status string, missingRUA bool) {
+	if !hasChk {
+		return "off", false
+	}
+	switch chk.DMARCStatus {
+	case "fail", "err", "off":
+		return chk.DMARCStatus, false
+	}
+	if chk.DMARCParsedJSON != "" && chk.DMARCParsedJSON != "null" {
+		var rec dmarc.Record
+		if err := json.Unmarshal([]byte(chk.DMARCParsedJSON), &rec); err == nil && rec.Version == "DMARC1" {
+			if !hasValidRUAs(rec.RUA) {
+				return "norua", true
+			}
+			switch chk.DMARCStatus {
+			case "ok":
+				return "ok", false
+			case "rev":
+				return "rev", false
+			case "warn":
+				hasOtherWarn := false
+				hasReview := false
+				hasPNoneFinding := false
+				for _, f := range chk.Findings {
+					if f.Protocol != "dmarc" && f.Protocol != "rua" {
+						continue
+					}
+					if f.Code == "dmarc_p_none" {
+						hasPNoneFinding = true
+						continue
+					}
+					if f.Code == "dmarc_no_rua" {
+						continue
+					}
+					switch f.Level {
+					case "warn":
+						hasOtherWarn = true
+					case "review":
+						hasReview = true
+					}
+				}
+				if hasOtherWarn {
+					return "warn", false
+				}
+				if hasReview {
+					return "rev", false
+				}
+				effP := rec.P
+				if !rec.HasP {
+					effP = "none"
+				} else if chk.DMARCInherited && rec.HasSP && rec.SP != "" {
+					effP = rec.SP
+				}
+				if hasPNoneFinding || effP == "none" {
+					return "mon", false
+				}
+				return "warn", false
+			}
+		}
+	}
+	return chk.DMARCStatus, false
+}
+
+// ProtoStatusLabel maps a protocol badge status to its human-readable granular label
+// used in UI tooltips, Domain headers, and Estate/Client exports.
+func ProtoStatusLabel(status string, isDKIM bool, hasCheck bool) string {
+	if !hasCheck {
+		return "Not checked"
+	}
+	switch status {
+	case "ok":
+		return "Pass"
+	case "mon":
+		return "Monitor"
+	case "norua":
+		return "No RUA"
+	case "warn":
+		return "Warning"
+	case "rev":
+		return "Review"
+	case "fail":
+		return "Fail"
+	case "off":
+		if isDKIM {
+			return "Not needed"
+		}
+		return "Not needed"
+	default:
+		return "Couldn't check"
+	}
+}
+
 func uriListMatchesLive(val string, live []dmarc.ParsedURI) bool {
 	var liveSet []string
 	seenLive := make(map[string]struct{})
@@ -766,18 +861,26 @@ func ConfirmPublishedRecord(
 		}, nil
 	}
 
-	// Confirmed live! Move stage (unless confirming rua while still at Fix records), record history, and schedule the next review.
+	// Confirmed live! Move stage (unless confirming rua while SPF/DKIM are still failing at Fix records),
+	// record history, and schedule the next review.
 	prevStage := dom.CurrentStage
 	nowUTC := clk.NowUTC()
 	nextStage := expected.TargetStage
+	stillFixingAfterReportAdd := false
 	if isFixRecordsReportAdd {
-		nextStage = prevStage
+		derived := DeriveStageFromCheck(out, dom.IsParked)
+		if derived != StageFixRecords {
+			nextStage = derived
+		} else {
+			nextStage = prevStage
+			stillFixingAfterReportAdd = true
+		}
 	}
 	dom.CurrentStage = nextStage
 	if !isAddReportAddress {
 		dom.StageSince = &nowUTC
 		dom.StageSinceSource = "dns"
-	} else if !isFixRecordsReportAdd && dom.StageSince == nil {
+	} else if !stillFixingAfterReportAdd && (dom.StageSince == nil || prevStage == StageFixRecords) {
 		dom.StageSince = &nowUTC
 		dom.StageSinceSource = "dns"
 	}
@@ -798,7 +901,11 @@ func ConfirmPublishedRecord(
 	case isAddReportAddress:
 		eventType = "rua_added"
 		completionKind = "rua_added"
-		summary = fmt.Sprintf("Confirmed published DMARC report address at %s.", StageLabel(prevStage))
+		if prevStage != nextStage {
+			summary = fmt.Sprintf("Confirmed published DMARC report address and moved from %s to %s.", StageLabel(prevStage), StageLabel(nextStage))
+		} else {
+			summary = fmt.Sprintf("Confirmed published DMARC report address at %s.", StageLabel(prevStage))
+		}
 	case opts.IsRollback:
 		eventType = "rollback_confirmed"
 		completionKind = "rollback"
@@ -825,7 +932,7 @@ func ConfirmPublishedRecord(
 		return ConfirmResult{}, fmt.Errorf("record stage history: %w", err)
 	}
 
-	if isFixRecordsReportAdd {
+	if stillFixingAfterReportAdd {
 		return ConfirmResult{
 			Confirmed: true,
 			Status:    "confirmed",

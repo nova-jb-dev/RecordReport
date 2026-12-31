@@ -183,8 +183,18 @@ func TestFinal2_K7_NoReportAddressSuggestsAddingOne(t *testing.T) {
 				t.Fatalf("published record not confirmed: %+v err=%v", c, err)
 			}
 			d = e.mustDomain(t, id)
-			if d.CurrentStage != stageBefore {
-				t.Errorf("adding a report address moved the stage from %s to %s", stageBefore, d.CurrentStage)
+			wantStageAfter := stageBefore
+			if policy == "none" {
+				if stageBefore != "fix_records" {
+					t.Errorf("p=none without rua should start in fix_records, got %s", stageBefore)
+				}
+				wantStageAfter = "monitor"
+			}
+			if d.CurrentStage != wantStageAfter {
+				t.Errorf("after adding report address for p=%s: got stage %s, want %s (was %s)", policy, d.CurrentStage, wantStageAfter, stageBefore)
+			}
+			if d.MissingRUA {
+				t.Errorf("expected MissingRUA=false after confirming report address")
 			}
 			if d.SavedSuggestion != nil {
 				t.Errorf("still suggesting %q after it was confirmed", d.SavedSuggestion.Value)

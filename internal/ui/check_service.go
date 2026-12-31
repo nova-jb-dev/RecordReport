@@ -620,6 +620,7 @@ func (s *CheckService) runDomainTargets(targets []domainBatchTarget) (CheckSumma
 			}
 		}
 
+		dispDMARC, missingRUA := stage.DisplayDMARCStatus(out.Record, true)
 		resItem := CheckDomainResultDTO{
 			DomainID:             dom.ID,
 			FQDN:                 dom.FQDN,
@@ -629,7 +630,8 @@ func (s *CheckService) runDomainTargets(targets []domainBatchTarget) (CheckSumma
 			OverallStatus:        out.OverallStatus,
 			SPFStatus:            out.Record.SPFStatus,
 			DKIMStatus:           out.Record.DKIMStatus,
-			DMARCStatus:          out.Record.DMARCStatus,
+			DMARCStatus:          dispDMARC,
+			MissingRUA:           missingRUA,
 			CurrentStage:         dom.CurrentStage,
 			StageLabel:           stage.StageLabel(dom.CurrentStage),
 			DNSRoute:             string(out.DNSRoute),

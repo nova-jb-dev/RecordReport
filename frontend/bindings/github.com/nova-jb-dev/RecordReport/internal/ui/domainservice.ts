@@ -88,6 +88,14 @@ export function ExportReviewICS(domainID: number): $CancellablePromise<string> {
 }
 
 /**
+ * FormatDNSRequest builds a ticket-ready plain-text DNS change request (Record Type, Host with
+ * provider auto-fill hint, and Points to address) for copying on the Domain screen.
+ */
+export function FormatDNSRequest(domainID: number, recordType: string, host: string, value: string): $CancellablePromise<string> {
+    return $Call.ByID(957034944, domainID, recordType, host, value);
+}
+
+/**
  * GetDomain returns the complete Domain screen state for domainID.
  */
 export function GetDomain(domainID: number): $CancellablePromise<$models.DomainDetailDTO> {

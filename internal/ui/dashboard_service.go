@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nova-jb-dev/RecordReport/internal/export"
 	"github.com/nova-jb-dev/RecordReport/internal/review"
 	"github.com/nova-jb-dev/RecordReport/internal/stage"
 	"github.com/nova-jb-dev/RecordReport/internal/store"
@@ -128,7 +129,7 @@ func (s *DashboardService) GetDashboard() (DashboardData, error) {
 			item.OverallStatus = chk.OverallStatus
 			item.SPFStatus = chk.SPFStatus
 			item.DKIMStatus = chk.DKIMStatus
-			item.DMARCStatus = chk.DMARCStatus
+			item.DMARCStatus, item.MissingRUA = stage.DisplayDMARCStatus(chk, true)
 			item.LastCheckedAt = chk.CheckedAt.In(nowLocal.Location()).Format(time.RFC3339)
 		}
 
@@ -250,10 +251,11 @@ func (s *DashboardService) GetEstate() (EstateData, error) {
 	if err != nil {
 		return EstateData{}, fmt.Errorf("list domains: %w", err)
 	}
+	findingsMap, _ := s.b.st.ListLatestCheckFindingsMap(ctx)
 
 	nowLocal := s.b.clk.NowLocal()
 	var counts StageCountsDTO
-	var fixCount, overdueCount int
+	var fixCount, overdueCount, missingRUACount int
 
 	domsByClient := make(map[int64][]EstateDomainItem, len(clients))
 	fixByClient := make(map[int64]int, len(clients))
@@ -289,11 +291,16 @@ func (s *DashboardService) GetEstate() (EstateData, error) {
 			DMARCStatus:       "off",
 		}
 		if r.HasCheck {
-			item.OverallStatus = r.Check.OverallStatus
-			item.SPFStatus = r.Check.SPFStatus
-			item.DKIMStatus = r.Check.DKIMStatus
-			item.DMARCStatus = r.Check.DMARCStatus
-			item.LastCheckedAt = r.Check.CheckedAt.In(nowLocal.Location()).Format(time.RFC3339)
+			chk := r.Check
+			chk.Findings = findingsMap[chk.ID]
+			item.OverallStatus = chk.OverallStatus
+			item.SPFStatus = chk.SPFStatus
+			item.DKIMStatus = chk.DKIMStatus
+			item.DMARCStatus, item.MissingRUA = stage.DisplayDMARCStatus(chk, true)
+			if item.MissingRUA {
+				missingRUACount++
+			}
+			item.LastCheckedAt = chk.CheckedAt.In(nowLocal.Location()).Format(time.RFC3339)
 		}
 		if dom.ManagedByParent == "" && r.OpenReviewDue != "" {
 			item.NextReviewDue = formatDisplayDate(r.OpenReviewDue)
@@ -357,13 +364,14 @@ func (s *DashboardService) GetEstate() (EstateData, error) {
 	groups = append(groups, customGroups...)
 
 	return EstateData{
-		Clients:      clientDTOs,
-		Groups:       groups,
-		StageCounts:  counts,
-		TotalClients: customClientsCount,
-		TotalDomains: counts.Total,
-		FixCount:     fixCount,
-		OverdueCount: overdueCount,
+		Clients:         clientDTOs,
+		Groups:          groups,
+		StageCounts:     counts,
+		TotalClients:    customClientsCount,
+		TotalDomains:    counts.Total,
+		FixCount:        fixCount,
+		OverdueCount:    overdueCount,
+		MissingRUACount: missingRUACount,
 	}, nil
 }
 
@@ -409,14 +417,16 @@ func (s *DashboardService) GetClient(clientID int64) (ClientDetailDTO, error) {
 			RegressionFlagged: dom.RegressionFlagged,
 		}
 		if r.HasCheck {
-			row.OverallStatus = r.Check.OverallStatus
-			row.SPFStatus = r.Check.SPFStatus
-			row.DKIMStatus = r.Check.DKIMStatus
-			row.DMARCStatus = r.Check.DMARCStatus
-			row.CheckedAt = r.Check.CheckedAt.In(nowLocal.Location()).Format(time.RFC3339)
-			row.Findings = findingsMap[r.Check.ID]
-			if r.Check.CheckedAt.After(latestChk) {
-				latestChk = r.Check.CheckedAt
+			chk := r.Check
+			chk.Findings = findingsMap[chk.ID]
+			row.OverallStatus = chk.OverallStatus
+			row.SPFStatus = chk.SPFStatus
+			row.DKIMStatus = chk.DKIMStatus
+			row.DMARCStatus, row.MissingRUA = stage.DisplayDMARCStatus(chk, true)
+			row.CheckedAt = chk.CheckedAt.In(nowLocal.Location()).Format(time.RFC3339)
+			row.Findings = chk.Findings
+			if chk.CheckedAt.After(latestChk) {
+				latestChk = chk.CheckedAt
 			}
 		}
 		if dom.ManagedByParent == "" && r.OpenReviewDue != "" {
@@ -498,6 +508,9 @@ func deriveDashboardNextAction(item DashboardDomainItem, chk store.CheckRecord, 
 						return "Publish DMARC", "domain"
 					}
 				}
+			}
+			if !item.IsParked && item.ManagedByParent == "" && stage.CheckNeedsReportAddress(chk) {
+				return "Add a report address", "domain"
 			}
 		}
 		return "Fix failing records", "domain"
@@ -613,4 +626,153 @@ func (s *DashboardService) DeleteClientKeepDomains(id int64) error {
 		return errors.New("invalid client id")
 	}
 	return s.b.st.DeleteClientKeepDomains(s.b.ctx, id)
+}
+
+func sanitiseEstateExportFilter(req EstateExportRequest) (export.EstateExportFilter, error) {
+	if !req.UseFilters {
+		return export.EstateExportFilter{}, nil
+	}
+	stageVal := strings.TrimSpace(req.Stage)
+	switch stageVal {
+	case "", stage.StageFixRecords, stage.StageMonitor, stage.StageQuarantine, stage.StageReject:
+	default:
+		return export.EstateExportFilter{}, errors.New("invalid stage filter")
+	}
+	clientID := req.ClientID
+	if clientID < 0 {
+		return export.EstateExportFilter{}, errors.New("invalid client filter")
+	}
+	return export.EstateExportFilter{
+		ClientID:   clientID,
+		Stage:      stageVal,
+		Query:      sanitiseSingleLine(req.Query, 120),
+		MissingRUA: req.MissingRUA,
+	}, nil
+}
+
+// ExportEstateCSV opens a native OS Save dialog and exports the filtered or full Estate as formula-safe CSV.
+func (s *DashboardService) ExportEstateCSV(req EstateExportRequest) (string, error) {
+	filter, err := sanitiseEstateExportFilter(req)
+	if err != nil {
+		return "", err
+	}
+	h := s.b.getHost()
+	if err := requireHost(h); err != nil {
+		return "", err
+	}
+	suffix := "full"
+	if filter.HasActiveFilters() {
+		suffix = "filtered"
+	}
+	defaultName := fmt.Sprintf("recordreport-estate-%s-%s.csv", suffix, s.b.clk.NowLocal().Format("2006-01-02"))
+	dest, err := h.SaveFile(FileDialogOpts{
+		Title:       "Export Estate to CSV",
+		DefaultName: defaultName,
+		Filters: []FileFilter{
+			{DisplayName: "CSV file (*.csv)", Pattern: "*.csv"},
+		},
+	})
+	if err != nil || strings.TrimSpace(dest) == "" {
+		return "", err
+	}
+	if err := export.ExportEstateCSVToFile(s.b.ctx, s.b.st, s.b.clk, filter, dest); err != nil {
+		return "", err
+	}
+	return dest, nil
+}
+
+// ExportEstatePDF opens a native OS Save dialog and exports the filtered or full Estate as a PDF report.
+func (s *DashboardService) ExportEstatePDF(req EstateExportRequest) (string, error) {
+	filter, err := sanitiseEstateExportFilter(req)
+	if err != nil {
+		return "", err
+	}
+	h := s.b.getHost()
+	if err := requireHost(h); err != nil {
+		return "", err
+	}
+	suffix := "full"
+	if filter.HasActiveFilters() {
+		suffix = "filtered"
+	}
+	defaultName := fmt.Sprintf("recordreport-estate-%s-%s.pdf", suffix, s.b.clk.NowLocal().Format("2006-01-02"))
+	dest, err := h.SaveFile(FileDialogOpts{
+		Title:       "Export Estate to PDF",
+		DefaultName: defaultName,
+		Filters: []FileFilter{
+			{DisplayName: "PDF document (*.pdf)", Pattern: "*.pdf"},
+		},
+	})
+	if err != nil || strings.TrimSpace(dest) == "" {
+		return "", err
+	}
+	if err := export.ExportEstatePDFToFile(s.b.ctx, s.b.st, s.b.clk, filter, dest); err != nil {
+		return "", err
+	}
+	return dest, nil
+}
+
+// GetClientSummaryText returns a plain-text status summary for one client suitable for emails or tickets.
+func (s *DashboardService) GetClientSummaryText(clientID int64) (string, error) {
+	if clientID <= 0 {
+		return "", errors.New("invalid client id")
+	}
+	data, err := export.BuildClientSummary(s.b.ctx, s.b.st, s.b.clk, clientID)
+	if err != nil {
+		return "", err
+	}
+	return export.FormatClientSummaryText(data), nil
+}
+
+// ExportClientSummaryCSV opens a native OS Save dialog and writes a formula-safe CSV summary for one client.
+func (s *DashboardService) ExportClientSummaryCSV(clientID int64) (string, error) {
+	if clientID <= 0 {
+		return "", errors.New("invalid client id")
+	}
+	h := s.b.getHost()
+	if err := requireHost(h); err != nil {
+		return "", err
+	}
+	cl, err := s.b.st.GetClient(s.b.ctx, clientID)
+	if err != nil {
+		return "", err
+	}
+	safeName := sanitiseFilenameSlug(cl.Name)
+	defaultName := fmt.Sprintf("recordreport-client-%s-%s.csv", safeName, s.b.clk.NowLocal().Format("2006-01-02"))
+	dest, err := h.SaveFile(FileDialogOpts{
+		Title:       "Export client summary to CSV",
+		DefaultName: defaultName,
+		Filters: []FileFilter{
+			{DisplayName: "CSV file (*.csv)", Pattern: "*.csv"},
+		},
+	})
+	if err != nil || strings.TrimSpace(dest) == "" {
+		return "", err
+	}
+	if err := export.ExportClientSummaryCSVToFile(s.b.ctx, s.b.st, s.b.clk, clientID, dest); err != nil {
+		return "", err
+	}
+	return dest, nil
+}
+
+func sanitiseFilenameSlug(raw string) string {
+	var b strings.Builder
+	lastDash := false
+	for _, r := range strings.ToLower(strings.TrimSpace(raw)) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			lastDash = false
+		} else if !lastDash && b.Len() > 0 {
+			b.WriteByte('-')
+			lastDash = true
+		}
+		if b.Len() >= 48 {
+			break
+		}
+	}
+	out := strings.Trim(b.String(), "-")
+	if out == "" {
+		return "client"
+	}
+	return out
 }

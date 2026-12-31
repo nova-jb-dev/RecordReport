@@ -4,7 +4,7 @@
 
 > **This is a beta.** Check any record before you publish it.
 
-**RecordReport** (`0.1.1`, Brackley Dev) is a local-first Windows and Linux desktop application for checking **DMARC**, **SPF**, and **DKIM** records directly against authoritative DNS, importing DMARC aggregate reports safely, identifying real mail senders, and progressing domains cleanly through the four rollout stages:
+**RecordReport** (`0.2.0`, Brackley Dev) is a local-first Windows and Linux desktop application for checking **DMARC**, **SPF**, and **DKIM** records directly against authoritative DNS, importing DMARC aggregate reports safely, identifying real mail senders, and progressing domains cleanly through the four rollout stages:
 
 1. **Fix records** — repair broken SPF, DKIM, or DMARC syntax and missing alignment before enforcing anything
 2. **Monitor** (`p=none`) — collect aggregate reports and verify every real sender is passing and aligned
@@ -78,7 +78,8 @@ All security limits are enforced server-side in Go ([internal/limits/limits.go](
 | Max domains per bulk check / input file | `1,000` domains / `2 MiB` | Bounds bulk DNS check runs |
 | DNS query concurrency | `1`–`50` (default `20`) | Respectful parallel authoritative querying |
 | Max backup restore DB size | `512 MiB` | SQLite header + integrity verified before swap |
-| CSV export formula hardening | Leading `=`, `+`, `-`, `@`, `\t`, `\r` prefixed with `'` | Prevents spreadsheet formula injection |
+| Report housekeeping retention window | `30`–`3,650` days (`90`/`180`/`365` presets) | Automatic `VACUUM INTO` safety backup before pruning raw reports; preserves history & sender decisions |
+| CSV export formula hardening | Leading `=`, `+`, `-`, `@`, `\t`, `\r` prefixed with `'` | Prevents spreadsheet formula injection (Estate, Client, Supplier, and Settings exports) |
 
 ### Supported DMARC Report Formats & Unfinished / Untested Areas
 

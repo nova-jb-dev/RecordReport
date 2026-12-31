@@ -66,11 +66,12 @@ type SupplierReportData struct {
 }
 
 // BuildSupplierReport gathers days covered and per-sender/source-IP auth statuses for a domain.
+// Pass winDays > 0 (e.g. 30, 60, 90) for a rolling window, or winDays == 0 for all stored reports.
 func BuildSupplierReport(ctx context.Context, st *store.Store, clk clock.Clock, dom store.Domain, winDays int) (SupplierReportData, error) {
 	if clk == nil {
 		clk = clock.RealClock{}
 	}
-	if winDays <= 0 {
+	if winDays < 0 {
 		winDays = 30
 	}
 
@@ -121,13 +122,70 @@ func BuildSupplierReport(ctx context.Context, st *store.Store, clk clock.Clock, 
 
 	coveredCount := 0
 	var missingDates []time.Time
-	for i := winDays - 1; i >= 0; i-- {
-		d := windowEnd.AddDate(0, 0, -i)
-		if coveredAll[d.Format("2006-01-02")] {
-			coveredCount++
-		} else {
-			missingDates = append(missingDates, d)
+	var windowSet map[string]bool
+	windowStartLabel := ""
+	windowEndLabel := windowEnd.Format("2 Jan 2006")
+	missingSummary := ""
+
+	if winDays == 0 {
+		coveredCount = len(coveredAll)
+		earliestKey := ""
+		latestKey := ""
+		for day := range coveredAll {
+			if earliestKey == "" || day < earliestKey {
+				earliestKey = day
+			}
+			if latestKey == "" || day > latestKey {
+				latestKey = day
+			}
 		}
+		for _, r := range rows {
+			if r.UTCDay != "" {
+				if earliestKey == "" || r.UTCDay < earliestKey {
+					earliestKey = r.UTCDay
+				}
+				if latestKey == "" || r.UTCDay > latestKey {
+					latestKey = r.UTCDay
+				}
+			}
+		}
+		if earliestKey != "" {
+			if t, err := time.Parse("2006-01-02", earliestKey); err == nil {
+				windowStartLabel = t.Format("2 Jan 2006")
+			} else {
+				windowStartLabel = earliestKey
+			}
+		}
+		if latestKey != "" {
+			if t, err := time.Parse("2006-01-02", latestKey); err == nil {
+				windowEndLabel = t.Format("2 Jan 2006")
+			} else {
+				windowEndLabel = latestKey
+			}
+		}
+		if coveredCount == 0 {
+			missingSummary = "No reports uploaded yet"
+		} else {
+			dayWord := "days"
+			if coveredCount == 1 {
+				dayWord = "day"
+			}
+			missingSummary = fmt.Sprintf("All stored history (%d covered %s)", coveredCount, dayWord)
+		}
+	} else {
+		windowSet = make(map[string]bool, winDays)
+		for i := winDays - 1; i >= 0; i-- {
+			d := windowEnd.AddDate(0, 0, -i)
+			key := d.Format("2006-01-02")
+			windowSet[key] = true
+			if coveredAll[key] {
+				coveredCount++
+			} else {
+				missingDates = append(missingDates, d)
+			}
+		}
+		windowStartLabel = windowEnd.AddDate(0, 0, -(winDays - 1)).Format("2 Jan 2006")
+		missingSummary = formatMissingSummary(missingDates, winDays)
 	}
 
 	senderByID := make(map[int64]store.Sender, len(senders))
@@ -160,6 +218,9 @@ func BuildSupplierReport(ctx context.Context, st *store.Store, clk clock.Clock, 
 	senderTotals := make(map[int64]int64, len(senders))
 
 	for _, r := range rows {
+		if windowSet != nil && !windowSet[r.UTCDay] {
+			continue
+		}
 		sid, ok := identToSender[r.SenderIdentityID]
 		if !ok {
 			continue
@@ -333,9 +394,9 @@ func BuildSupplierReport(ctx context.Context, st *store.Store, clk clock.Clock, 
 		StageLabel:       stage.StageLabel(dom.CurrentStage),
 		WindowDays:       winDays,
 		CoveredDaysCount: coveredCount,
-		MissingSummary:   formatMissingSummary(missingDates, winDays),
-		WindowStartLabel: windowEnd.AddDate(0, 0, -(winDays - 1)).Format("2 Jan 2006"),
-		WindowEndLabel:   windowEnd.Format("2 Jan 2006"),
+		MissingSummary:   missingSummary,
+		WindowStartLabel: windowStartLabel,
+		WindowEndLabel:   windowEndLabel,
 		ExportedDate:     clk.NowLocal().Format("2006-01-02"),
 		SummaryRows:      summaryRows,
 		Rows:             outRows,
@@ -351,12 +412,20 @@ func WriteSupplierReportCSV(data SupplierReportData, detailed bool, w io.Writer)
 	if detailed {
 		modeLabel = "Detailed (by source IP)"
 	}
+	windowRange := "All time"
+	if data.WindowStartLabel != "" && data.WindowEndLabel != "" {
+		windowRange = fmt.Sprintf("%s to %s", data.WindowStartLabel, data.WindowEndLabel)
+	}
+	daysCoveredText := fmt.Sprintf("%d of %d days", data.CoveredDaysCount, data.WindowDays)
+	if data.WindowDays == 0 {
+		daysCoveredText = fmt.Sprintf("%d days (all time)", data.CoveredDaysCount)
+	}
 	metaRows := [][]string{
 		{"Domain", data.DomainFQDN},
 		{"Current Stage", data.StageLabel},
 		{"Export View", modeLabel},
-		{"Report Window", fmt.Sprintf("%s to %s", data.WindowStartLabel, data.WindowEndLabel)},
-		{"Days Covered", fmt.Sprintf("%d of %d days", data.CoveredDaysCount, data.WindowDays)},
+		{"Report Window", windowRange},
+		{"Days Covered", daysCoveredText},
 		{"Coverage Notes", data.MissingSummary},
 		{"Exported", data.ExportedDate},
 		{},
@@ -502,8 +571,17 @@ func FormatSupplierReportText(data SupplierReportData, detailed bool) string {
 	var b strings.Builder
 	_, _ = fmt.Fprintf(&b, "DMARC Report Summary - %s\n", data.DomainFQDN)
 	_, _ = fmt.Fprintf(&b, "Current stage: %s\n", data.StageLabel)
-	_, _ = fmt.Fprintf(&b, "Days covered: %d of %d days (%s to %s - %s)\n",
-		data.CoveredDaysCount, data.WindowDays, data.WindowStartLabel, data.WindowEndLabel, data.MissingSummary)
+	if data.WindowDays == 0 {
+		rangePart := "all time"
+		if data.WindowStartLabel != "" && data.WindowEndLabel != "" {
+			rangePart = fmt.Sprintf("%s to %s", data.WindowStartLabel, data.WindowEndLabel)
+		}
+		_, _ = fmt.Fprintf(&b, "Days covered: %d days (%s - %s)\n",
+			data.CoveredDaysCount, rangePart, data.MissingSummary)
+	} else {
+		_, _ = fmt.Fprintf(&b, "Days covered: %d of %d days (%s to %s - %s)\n",
+			data.CoveredDaysCount, data.WindowDays, data.WindowStartLabel, data.WindowEndLabel, data.MissingSummary)
+	}
 	_, _ = fmt.Fprintf(&b, "Exported: %s\n", data.ExportedDate)
 
 	if len(data.SummaryRows) == 0 {

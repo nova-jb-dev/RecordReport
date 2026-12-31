@@ -15,6 +15,11 @@
   --warnbg: light-dark(#fdeecf, #38290f);
   --bad: light-dark(#b3203f, #ff8b9f);
   --badbg: light-dark(#fce2e7, #3d1722);
+  --mon: light-dark(#0369a1, #66c7ff);
+  --monbg: light-dark(#e0f2fe, #102b3d);
+  --norua: light-dark(#b53f00, #ff914d);
+  --noruabg: light-dark(#ffe8d9, #3d1f0d);
+  --noruabd: light-dark(#f3b085, #8c441c);
 }
 
 :root[data-theme='light'] {
@@ -472,6 +477,95 @@ main > * {
 .off {
   color: var(--dim);
   background: var(--panel);
+}
+
+.mon {
+  color: var(--mon);
+  background: var(--monbg);
+}
+
+.norua {
+  color: var(--norua);
+  background: var(--noruabg);
+  box-shadow: inset 0 0 0 1px var(--noruabd);
+}
+
+.txt-norua {
+  color: var(--norua);
+  font-weight: 600;
+}
+
+.norua-box {
+  background: var(--noruabg);
+  border-color: var(--noruabd);
+  color: var(--ink);
+}
+
+.norua-box-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.norua-box-head > .i {
+  color: var(--norua);
+  margin-top: 2px;
+}
+
+.norua-box-title {
+  color: var(--norua);
+  font-weight: 700;
+  display: block;
+  margin-bottom: 2px;
+}
+
+.window-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.window-seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.window-seg button {
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: transparent;
+  padding: 6px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+  min-height: 34px;
+  white-space: nowrap;
+}
+
+.window-seg button:first-child {
+  border-left: 0;
+}
+
+.window-seg button[aria-pressed='true'] {
+  background: var(--accbg);
+  color: var(--acc);
+}
+
+.prune-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.prune-row select {
+  width: auto;
+  min-width: 190px;
 }
 
 .tag .i {

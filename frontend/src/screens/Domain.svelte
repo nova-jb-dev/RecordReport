@@ -150,6 +150,31 @@
     }
   }
 
+  async function copyDNSRequest(recordType: string, host: string, value: string) {
+    if (!detail) return;
+    try {
+      let text = '';
+      if (getAPI().formatDNSRequest) {
+        text = await getAPI().formatDNSRequest!(detail.id, recordType, host, value);
+      } else {
+        const cleanHost = host.trim().replace(/\.$/, '').toLowerCase();
+        const cleanDom = detail.fqdn.trim().replace(/\.$/, '').toLowerCase();
+        let hostLine = cleanHost;
+        if (cleanHost === cleanDom) {
+          hostLine = `${cleanHost} (or @ if your provider auto fills)`;
+        } else if (cleanHost.endsWith(`.${cleanDom}`)) {
+          const shortHost = cleanHost.slice(0, -(cleanDom.length + 1));
+          hostLine = `${cleanHost} (or ${shortHost} if your provider auto fills)`;
+        }
+        text = `Record Type: ${recordType.toUpperCase()}\nHost: ${hostLine}\nPoints to address: ${value}`;
+      }
+      await navigator.clipboard.writeText(text);
+      onToast('DNS request copied');
+    } catch (e) {
+      onToast(errorMessage(e));
+    }
+  }
+
   async function checkNow() {
     if (!detail) return;
     busy = true;
@@ -386,6 +411,10 @@
     switch (st) {
       case 'ok':
         return 'Pass';
+      case 'mon':
+        return 'Monitor';
+      case 'norua':
+        return 'No RUA';
       case 'warn':
         return 'Warning';
       case 'rev':
@@ -477,6 +506,21 @@
     </div>
   {/if}
 
+  {#if detail.missingRua}
+    <div class="banner norua-box mb-12" role="status">
+      <div class="norua-box-head">
+        <Icon name="eyeOff" />
+        <div>
+          <span class="norua-box-title">No reporting address (rua) set</span>
+          <p class="sm">
+            DMARC is published ({detail.dmarcParsed?.p ? `p=${detail.dmarcParsed.p}` : 'no p tag'}),
+            but without <code>rua=mailto:...</code> you won't receive aggregate reports to monitor senders.
+          </p>
+        </div>
+      </div>
+    </div>
+  {/if}
+
   <div class="two">
     <div class="stack">
       <section class="panel">
@@ -518,6 +562,7 @@
               <span class="rec-acts">
                 <button class="b sm-btn" type="button" onclick={() => copyText(detail!.fqdn, 'Host')}>Copy host</button>
                 <button class="b sm-btn" type="button" onclick={() => copyText(detail!.suggestedSpf!, 'Value')}>Copy value</button>
+                <button class="b sm-btn" type="button" onclick={() => copyDNSRequest('TXT', detail!.fqdn, detail!.suggestedSpf!)}>Copy DNS request</button>
               </span>
             </div>
             {#if detail.suggestedSpfNote}
@@ -536,6 +581,7 @@
                 <span class="rec-acts">
                   <button class="b sm-btn" type="button" onclick={() => copyText(detail!.fqdn, 'Host')}>Copy host</button>
                   <button class="b sm-btn" type="button" onclick={() => copyText(detail!.savedSuggestion!.spfRecord!, 'SPF value')}>Copy value</button>
+                  <button class="b sm-btn" type="button" onclick={() => copyDNSRequest('TXT', detail!.fqdn, detail!.savedSuggestion!.spfRecord!)}>Copy DNS request</button>
                 </span>
               </div>
             {/if}
@@ -554,6 +600,7 @@
               <span class="rec-acts">
                 <button class="b sm-btn" type="button" onclick={() => copyText(detail!.savedSuggestion!.host, 'Host')}>Copy host</button>
                 <button class="b sm-btn" type="button" onclick={() => copyText(detail!.savedSuggestion!.value, 'Value')}>Copy value</button>
+                <button class="b sm-btn" type="button" onclick={() => copyDNSRequest('TXT', detail!.savedSuggestion!.host, detail!.savedSuggestion!.value)}>Copy DNS request</button>
               </span>
             </div>
             <div class="acts mt-14">
@@ -599,12 +646,13 @@
                   <span class="rec-acts">
                     <button class="b sm-btn" type="button" onclick={() => copyText(detail!.savedSuggestion!.host, 'Host')}>Copy host</button>
                     <button class="b sm-btn" type="button" onclick={() => copyText(detail!.savedSuggestion!.value, 'Value')}>Copy value</button>
+                    <button class="b sm-btn" type="button" onclick={() => copyDNSRequest('TXT', detail!.savedSuggestion!.host, detail!.savedSuggestion!.value)}>Copy DNS request</button>
                   </span>
                 </div>
                 <p class="dim sm mt-8">Make sure this mailbox exists and accepts email from outside your organisation.</p>
                 <div class="acts mt-14">
                   <button
-                    class="b"
+                    class={(detail.findings ?? []).some((f) => f.Level === 'fail') ? 'b' : 'b p'}
                     type="button"
                     disabled={busy}
                     onclick={() => confirmPublished(detail!.savedSuggestion!)}
@@ -633,6 +681,7 @@
             <span class="rec-acts">
               <button class="b sm-btn" type="button" onclick={() => copyText(detail!.savedSuggestion!.host, 'Host')}>Copy host</button>
               <button class="b sm-btn" type="button" onclick={() => copyText(detail!.savedSuggestion!.value, 'Value')}>Copy value</button>
+              <button class="b sm-btn" type="button" onclick={() => copyDNSRequest('TXT', detail!.savedSuggestion!.host, detail!.savedSuggestion!.value)}>Copy DNS request</button>
             </span>
           </div>
           <p class="dim sm mt-8">Make sure this mailbox exists and accepts email from outside your organisation.</p>
@@ -696,6 +745,7 @@
             <span class="rec-acts">
               <button class="b sm-btn" type="button" onclick={() => copyText(detail!.savedSuggestion!.host, 'Host')}>Copy host</button>
               <button class="b sm-btn" type="button" onclick={() => copyText(detail!.savedSuggestion!.value, 'Value')}>Copy value</button>
+              <button class="b sm-btn" type="button" onclick={() => copyDNSRequest('TXT', detail!.savedSuggestion!.host, detail!.savedSuggestion!.value)}>Copy DNS request</button>
             </span>
           </div>
           <div class="acts mt-14">
@@ -870,6 +920,7 @@
                   <span class="rec-acts">
                     <button class="b sm-btn" type="button" onclick={() => copyText(rc.suggestedAuthHost!, 'Host')}>Copy host</button>
                     <button class="b sm-btn" type="button" onclick={() => copyText(rc.suggestedAuthValue!, 'Value')}>Copy value</button>
+                    <button class="b sm-btn" type="button" onclick={() => copyDNSRequest('TXT', rc.suggestedAuthHost!, rc.suggestedAuthValue!)}>Copy DNS request</button>
                   </span>
                 </div>
                 <div class="acts">
@@ -1091,6 +1142,7 @@
           <span class="rec-acts">
             <button class="b sm-btn" type="button" onclick={() => copyText(rollbackPrep!.host, 'Host')}>Copy host</button>
             <button class="b sm-btn" type="button" onclick={() => copyText(rollbackPrep!.value, 'Value')}>Copy value</button>
+            <button class="b sm-btn" type="button" onclick={() => copyDNSRequest('TXT', rollbackPrep!.host, rollbackPrep!.value)}>Copy DNS request</button>
           </span>
         </div>
         <div class="acts">

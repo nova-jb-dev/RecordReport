@@ -44,9 +44,13 @@ const (
 	MaxSPFRecursionDepth    = 10
 
 	// Storage, backup/restore, and logging limits.
-	MaxRestoreDBBytes = 512 << 20 // 512 MiB
-	MaxLogFileBytes   = 5 << 20   // 5 MiB
-	MaxLogBackups     = 3
+	MaxRestoreDBBytes      = 512 << 20 // 512 MiB
+	MaxLogFileBytes        = 5 << 20   // 5 MiB
+	MaxLogBackups          = 3
+	DefaultReportViewDays  = 30
+	MaxReportViewDays      = 365
+	MinReportRetentionDays = 30
+	MaxReportRetentionDays = 3650 // 10 years
 
 	// Signed update limits.
 	MaxUpdateManifestBytes  = 64 << 10  // 64 KiB cap on release-signed.json

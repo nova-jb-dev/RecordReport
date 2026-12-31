@@ -2669,3 +2669,68 @@ func (s *Store) MoveDomainsToClient(ctx context.Context, clientID int64, domainI
 	}
 	return tx.Commit()
 }
+
+// PruneReportsStats reports how many raw reports and report_rows fall before a cutoff timestamp.
+type PruneReportsStats struct {
+	ReportsCount     int64
+	RowsCount        int64
+	RemainingReports int64
+}
+
+// CountPrunableReports counts reports (and their report_rows) whose end_ts is strictly before cutoffUnix.
+func (s *Store) CountPrunableReports(ctx context.Context, cutoffUnix int64) (PruneReportsStats, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.db == nil {
+		return PruneReportsStats{}, ErrClosed
+	}
+	var st PruneReportsStats
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM reports WHERE end_ts < ?`, cutoffUnix).Scan(&st.ReportsCount); err != nil {
+		return PruneReportsStats{}, err
+	}
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM report_rows WHERE report_id IN (SELECT id FROM reports WHERE end_ts < ?)`, cutoffUnix).Scan(&st.RowsCount); err != nil {
+		return PruneReportsStats{}, err
+	}
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM reports WHERE end_ts >= ?`, cutoffUnix).Scan(&st.RemainingReports); err != nil {
+		return PruneReportsStats{}, err
+	}
+	return st, nil
+}
+
+// PruneReportsBefore deletes raw reports (and cascaded report_rows) whose end_ts is strictly before cutoffUnix.
+// Stage history, senders, sender identities, sender classifications, reviews, and confirmed destinations are preserved.
+func (s *Store) PruneReportsBefore(ctx context.Context, cutoffUnix int64) (PruneReportsStats, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.db == nil {
+		return PruneReportsStats{}, ErrClosed
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return PruneReportsStats{}, err
+	}
+	var st PruneReportsStats
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(1) FROM report_rows WHERE report_id IN (SELECT id FROM reports WHERE end_ts < ?)`, cutoffUnix).Scan(&st.RowsCount); err != nil {
+		_ = tx.Rollback()
+		return PruneReportsStats{}, err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM reports WHERE end_ts < ?`, cutoffUnix)
+	if err != nil {
+		_ = tx.Rollback()
+		return PruneReportsStats{}, err
+	}
+	deleted, err := res.RowsAffected()
+	if err != nil {
+		_ = tx.Rollback()
+		return PruneReportsStats{}, err
+	}
+	st.ReportsCount = deleted
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(1) FROM reports`).Scan(&st.RemainingReports); err != nil {
+		_ = tx.Rollback()
+		return PruneReportsStats{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return PruneReportsStats{}, err
+	}
+	return st, nil
+}

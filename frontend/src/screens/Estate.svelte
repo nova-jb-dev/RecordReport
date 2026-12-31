@@ -18,7 +18,11 @@
     searchQuery?: string;
     clientFilter?: number;
     stageFilter?: string;
-    onFilterChange?: (next: { searchQuery: string; clientFilter: number; stageFilter: string }) => void;
+    onFilterChange?: (next: {
+      searchQuery: string;
+      clientFilter: number;
+      stageFilter: string;
+    }) => void;
     onNavigate: (view: string, id?: number) => void;
     onToast: (msg: string) => void;
     onLoaded?: () => void;
@@ -42,13 +46,20 @@
   let selectedClient = $state(0);
   let selectedStage = $state('');
 
+  let exportingEstate = $state(false);
+  let pendingExportFormat = $state<'csv' | 'pdf' | null>(null);
+
   $effect(() => {
     q = searchQuery;
     selectedClient = clientFilter;
     selectedStage = stageFilter;
   });
 
-  function updateFilters(nextQ: string, nextClient: number, nextStage: string) {
+  function updateFilters(
+    nextQ: string,
+    nextClient: number,
+    nextStage: string,
+  ) {
     q = nextQ;
     selectedClient = nextClient;
     selectedStage = nextStage;
@@ -128,6 +139,7 @@
             spfStatus: d.spfStatus,
             dkimStatus: d.dkimStatus,
             dmarcStatus: d.dmarcStatus,
+            missingRua: d.missingRua,
             lastCheckedAt: d.lastCheckedAt,
             nextReviewDue: d.nextReviewDue,
             reviewStatus: d.reviewStatus,
@@ -169,6 +181,7 @@
           totalDomains: dash.stageCounts.total,
           fixCount: dash.fixCount,
           overdueCount: dash.overdueCount,
+          missingRuaCount: dash.domains.filter((d) => d.missingRua).length,
         };
       }
     } catch (e) {
@@ -215,9 +228,81 @@
       const days = Math.abs(dom.daysUntilDue);
       return `Overdue by ${days} ${days === 1 ? 'day' : 'days'}`;
     }
+    if (dom.missingRua) {
+      return `${dom.stageLabel} · No RUA`;
+    }
     if (dom.reviewStatus === 'due_today') return `${dom.stageLabel}, due today`;
     if (dom.nextReviewDue) return `${dom.stageLabel}, ${dom.nextReviewDue}`;
     return dom.stageLabel;
+  }
+
+  function stageLabelByKey(key: string): string {
+    switch (key) {
+      case 'fix_records':
+        return 'Fix records';
+      case 'monitor':
+        return 'Monitor';
+      case 'quarantine':
+        return 'Quarantine';
+      case 'reject':
+        return 'Reject';
+      case 'missing_rua':
+        return 'Missing RUA';
+      default:
+        return key;
+    }
+  }
+
+  let hasActiveFilters = $derived(
+    selectedClient > 0 || selectedStage !== '' || q.trim() !== '',
+  );
+
+  let activeFiltersSummary = $derived.by(() => {
+    const parts: string[] = [];
+    if (selectedClient > 0) {
+      const cl = data?.clients.find((c) => c.id === selectedClient);
+      parts.push(cl ? `Client: ${cl.name}` : `Client #${selectedClient}`);
+    }
+    if (selectedStage) {
+      parts.push(stageLabelByKey(selectedStage));
+    }
+    if (q.trim()) {
+      parts.push(`Search: "${q.trim()}"`);
+    }
+    return parts.join(' · ');
+  });
+
+  async function runEstateExport(format: 'csv' | 'pdf', useFilters: boolean) {
+    const fn = format === 'pdf' ? getAPI().exportEstatePDF : getAPI().exportEstateCSV;
+    if (!fn || exportingEstate) return;
+    pendingExportFormat = null;
+    exportingEstate = true;
+    const isMissingRuaStage = selectedStage === 'missing_rua';
+    try {
+      const saved = await fn({
+        useFilters,
+        clientId: useFilters ? selectedClient : 0,
+        stage: useFilters && !isMissingRuaStage ? selectedStage : '',
+        query: useFilters ? q.trim() : '',
+        missingRua: useFilters && isMissingRuaStage,
+      });
+      if (saved) {
+        onToast(format === 'pdf' ? 'Estate PDF exported' : 'Estate CSV exported');
+      }
+    } catch (err) {
+      onToast(errorMessage(err));
+    } finally {
+      exportingEstate = false;
+    }
+  }
+
+  function requestEstateExport(format: 'csv' | 'pdf') {
+    if (exportingEstate) return;
+    if (hasActiveFilters) {
+      pendingExportFormat = format;
+      return;
+    }
+    void runEstateExport(format, false);
   }
 
   let clientOptions = $derived.by(() => {
@@ -227,6 +312,38 @@
       a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
     );
     return [...sys, ...custom];
+  });
+
+  let stageOptionCounts = $derived.by(() => {
+    const counts = {
+      all: 0,
+      fix_records: 0,
+      monitor: 0,
+      quarantine: 0,
+      reject: 0,
+      missing_rua: 0,
+    };
+    if (!data) return counts;
+    const term = q.trim().toLowerCase();
+    for (const grp of data.groups) {
+      if (selectedClient > 0 && grp.id !== selectedClient) continue;
+      if (grp.isSystem && grp.domains.length === 0) continue;
+      const clientMatches =
+        term !== '' &&
+        (grp.name.toLowerCase().includes(term) ||
+          (grp.dnsHost ?? '').toLowerCase().includes(term) ||
+          grp.notes.toLowerCase().includes(term));
+      for (const d of grp.domains) {
+        if (term && !clientMatches && !d.fqdn.toLowerCase().includes(term)) continue;
+        counts.all++;
+        if (d.currentStage === 'fix_records') counts.fix_records++;
+        else if (d.currentStage === 'monitor') counts.monitor++;
+        else if (d.currentStage === 'quarantine') counts.quarantine++;
+        else if (d.currentStage === 'reject') counts.reject++;
+        if (d.missingRua) counts.missing_rua++;
+      }
+    }
+    return counts;
   });
 
   let filteredGroups = $derived.by(() => {
@@ -245,13 +362,20 @@
           grp.notes.toLowerCase().includes(term));
 
       const visibleDomains = grp.domains.filter((d) => {
-        if (selectedStage && d.currentStage !== selectedStage) return false;
+        if (selectedStage === 'missing_rua') {
+          if (!d.missingRua) return false;
+        } else if (selectedStage && d.currentStage !== selectedStage) {
+          return false;
+        }
         if (!term) return true;
         return clientMatches || d.fqdn.toLowerCase().includes(term);
       });
 
       const showEmptyCustom =
-        !grp.isSystem && grp.domains.length === 0 && !selectedStage && (!term || clientMatches);
+        !grp.isSystem &&
+        grp.domains.length === 0 &&
+        !selectedStage &&
+        (!term || clientMatches);
       if (visibleDomains.length === 0 && !showEmptyCustom) continue;
 
       out.push({ group: grp, visibleDomains });
@@ -262,6 +386,8 @@
   function protoTitle(name: string, st: string): string {
     const map: Record<string, string> = {
       ok: 'pass',
+      mon: 'monitoring (p=none with RUA)',
+      norua: 'missing RUA (no reporting address)',
       warn: 'warning',
       fail: 'fail',
       rev: 'review',
@@ -404,11 +530,12 @@
       value={selectedStage}
       onchange={(e) => updateFilters(q, selectedClient, (e.currentTarget as HTMLSelectElement).value)}
     >
-      <option value="">All stages</option>
-      <option value="fix_records">Fix records</option>
-      <option value="monitor">Monitor</option>
-      <option value="quarantine">Quarantine</option>
-      <option value="reject">Reject</option>
+      <option value="">All stages ({stageOptionCounts.all})</option>
+      <option value="fix_records">Fix records ({stageOptionCounts.fix_records})</option>
+      <option value="monitor">Monitor ({stageOptionCounts.monitor})</option>
+      <option value="quarantine">Quarantine ({stageOptionCounts.quarantine})</option>
+      <option value="reject">Reject ({stageOptionCounts.reject})</option>
+      <option value="missing_rua">Missing RUA ({stageOptionCounts.missing_rua})</option>
     </select>
   </div>
 
@@ -472,7 +599,13 @@
                       {/each}
                     </div>
                     <span
-                      class={`sm ${dom.reviewStatus === 'overdue' || dom.regressionFlagged ? 'txt-bad' : 'dim'}`}
+                      class={`sm ${
+                        dom.reviewStatus === 'overdue' || dom.regressionFlagged
+                          ? 'txt-bad'
+                          : dom.missingRua
+                            ? 'txt-norua'
+                            : 'dim'
+                      }`}
                     >
                       {formatEstateStage(dom)}
                     </span>
@@ -486,6 +619,69 @@
       {/each}
     </div>
   {/if}
+
+  {#if data.totalDomains > 0}
+    <section class="panel mt-20">
+      <div class="export-bar">
+        <div>
+          <h2>Export estate</h2>
+          <p class="dim sm mt-8">
+            Export clients, domains, stages, and SPF, DKIM and DMARC statuses as CSV or PDF.
+          </p>
+        </div>
+        <div class="acts">
+          <button
+            class="b"
+            type="button"
+            disabled={exportingEstate}
+            onclick={() => requestEstateExport('csv')}
+          >
+            {exportingEstate ? 'Exporting...' : 'Export CSV'}
+          </button>
+          <button
+            class="b p"
+            type="button"
+            disabled={exportingEstate}
+            onclick={() => requestEstateExport('pdf')}
+          >
+            {exportingEstate ? 'Exporting...' : 'Export PDF'}
+          </button>
+        </div>
+      </div>
+    </section>
+  {/if}
+{/if}
+
+{#if pendingExportFormat}
+  <Modal
+    titleId="estate-export-filter-title"
+    title="Export with current filters?"
+    onClose={() => (pendingExportFormat = null)}
+  >
+    <p class="sm">
+      <b>Filters active:</b> {activeFiltersSummary}
+    </p>
+    <p class="dim sm">
+      Choose Yes to export only the filtered estate list, or export the full estate instead.
+    </p>
+    {#snippet footer(requestClose)}
+      <button
+        class="b p"
+        type="button"
+        onclick={() => runEstateExport(pendingExportFormat!, true)}
+      >
+        Yes
+      </button>
+      <button
+        class="b"
+        type="button"
+        onclick={() => runEstateExport(pendingExportFormat!, false)}
+      >
+        Export full estate
+      </button>
+      <button class="b t" type="button" onclick={requestClose}>Cancel</button>
+    {/snippet}
+  </Modal>
 {/if}
 
 {#if showNewClient}

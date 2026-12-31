@@ -96,7 +96,8 @@ function buildMockPayload(xssMode) {
       overallStatus: 'pass_with_notes',
       spfStatus: 'ok',
       dkimStatus: 'ok',
-      dmarcStatus: 'ok',
+      dmarcStatus: 'mon',
+      missingRua: false,
       nextReviewDue: '2026-12-23',
       reviewStatus: 'overdue',
       daysUntilDue: -1,
@@ -180,7 +181,8 @@ function buildMockPayload(xssMode) {
       overallStatus: 'fail',
       spfStatus: 'ok',
       dkimStatus: 'fail',
-      dmarcStatus: 'ok',
+      dmarcStatus: 'norua',
+      missingRua: true,
       nextAction: 'Publish DKIM',
       nextRoute: 'domain',
     },
@@ -497,9 +499,9 @@ function buildMockPayload(xssMode) {
     ],
     dbPath: 'C:\\Users\\demo\\AppData\\Local\\RecordReport\\recordreport.db',
     appName: 'RecordReport',
-    appVersion: '0.1.1',
+    appVersion: '0.2.0',
     publisher: 'Brackley Dev',
-    appFooter: 'RecordReport 0.1.1, Brackley Dev',
+    appFooter: 'RecordReport 0.2.0, Brackley Dev',
   };
 
   return { dashboard, checkSummary, domainDetail, reports, settings };
@@ -600,6 +602,7 @@ async function setupPageWithMock(browser, { colorScheme, xssMode, viewport }) {
         totalDomains: currentDomains.length,
         fixCount: mockData.dashboard.fixCount,
         overdueCount: mockData.dashboard.overdueCount,
+        missingRuaCount: currentDomains.filter((d) => d.missingRua).length,
       };
     };
 
@@ -655,6 +658,37 @@ async function setupPageWithMock(browser, { colorScheme, xssMode, viewport }) {
       },
       deleteClient: async () => {},
       deleteClientKeepDomains: async () => {},
+      exportEstateCSV: async () => 'C:\\Users\\demo\\Documents\\recordreport-estate.csv',
+      exportEstatePDF: async () => 'C:\\Users\\demo\\Documents\\recordreport-estate.pdf',
+      getClientSummaryText: async () => 'Client: Northgate Motors',
+      exportClientSummaryCSV: async () => 'C:\\Users\\demo\\Documents\\recordreport-client.csv',
+      formatDNSRequest: async (_id, rt, host, val) => `Record Type: ${rt}\nHost: ${host}\nPoints to address: ${val}`,
+      getDomainReportsWindow: async (domId, winDays) => {
+        const matched = currentDomains.find((d) => d.id === domId);
+        const base = matched ? { ...mockData.reports, domainId: matched.id, domainFqdn: matched.fqdn } : mockData.reports;
+        return { ...base, windowDays: winDays, viewWindowDays: winDays };
+      },
+      exportDomainReportCSVWindow: async (_id, detailed) =>
+        detailed ? '/tmp/dmarc-report-northgate-example-detailed.csv' : '/tmp/dmarc-report-northgate-example-standard.csv',
+      getDomainReportTextSummaryWindow: async (_id, detailed) =>
+        detailed
+          ? 'DMARC Report Summary - northgate.example (detailed)'
+          : 'DMARC Report Summary - northgate.example (standard)',
+      previewPruneOldReports: async (keepDays) => ({
+        keepDays,
+        cutoffDate: '25 Sep 2026',
+        reportsToDelete: 0,
+        rowsToDelete: 0,
+        remainingReports: 39,
+      }),
+      pruneOldReports: async (keepDays) => ({
+        keepDays,
+        cutoffDate: '25 Sep 2026',
+        deletedReports: 0,
+        deletedRows: 0,
+        remainingReports: 39,
+        backupPath: '',
+      }),
       parseDomainInput: async () => ({ accepted: ['northgate.example'], rejected: [] }),
       openDomainListFile: async () => ({ accepted: [], rejected: [] }),
       startBulkCheck: async () => mockData.checkSummary,
@@ -783,7 +817,7 @@ async function main() {
       { hash: 'estate', expectText: '<img src=x onerror="window.__xss=9">Line 1' },
       { hash: 'domain', expectText: '<img src=x onerror="window.__xss=3">hostile note' },
       { hash: 'reports', expectText: '<img src=x onerror="window.__xss=5">postwing.example' },
-      { hash: 'settings', expectText: 'RecordReport 0.1.1, Brackley Dev' },
+      { hash: 'settings', expectText: 'RecordReport 0.2.0, Brackley Dev' },
       { hash: 'guide', expectText: 'Saving many emails at once.' },
     ];
     for (const sc of screens) {
@@ -932,7 +966,7 @@ async function main() {
             prepared = true;
             return { suggestion: { host: '_dmarc.zero-reports.example', value: 'v=DMARC1; p=quarantine', targetStage: 'quarantine', targetPolicy: 'quarantine' }, gate: baseDomain.gate };
           },
-          getSettings: async () => ({ stageDays: 30, reportDaysNeeded: 25, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '/tmp/test.db', appName: 'RecordReport', appVersion: '0.1.1', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.1, Brackley Dev' }),
+          getSettings: async () => ({ stageDays: 30, reportDaysNeeded: 25, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '/tmp/test.db', appName: 'RecordReport', appVersion: '0.2.0', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.2.0, Brackley Dev' }),
           onEvent: () => () => {},
         };
       });
@@ -981,7 +1015,7 @@ async function main() {
             window.__emitEvent('reports:progress', { uploadId: 77, processedFiles: 1, totalFiles: 2, currentFile: 'rep-1.xml' });
             return { uploadId: 77, filesRead: 2, unreadFiles: 0, newReports: 2, duplicates: 0, failedCount: 0, cancelled: false, rdnsInProgress: false };
           },
-          getSettings: async () => ({ stageDays: 30, reportDaysNeeded: 25, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '/tmp/test.db', appName: 'RecordReport', appVersion: '0.1.1', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.1, Brackley Dev' }),
+          getSettings: async () => ({ stageDays: 30, reportDaysNeeded: 25, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '/tmp/test.db', appName: 'RecordReport', appVersion: '0.2.0', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.2.0, Brackley Dev' }),
           onEvent: (name, cb) => {
             (listeners[name] ||= []).push(cb);
             return () => {};
@@ -1038,7 +1072,7 @@ async function main() {
             pending = pending.filter((x) => x.policyDomain !== pd);
             return 0;
           },
-          getSettings: async () => ({ stageDays: 30, reportDaysNeeded: 25, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '/tmp/test.db', appName: 'RecordReport', appVersion: '0.1.1', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.1, Brackley Dev' }),
+          getSettings: async () => ({ stageDays: 30, reportDaysNeeded: 25, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '/tmp/test.db', appName: 'RecordReport', appVersion: '0.2.0', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.2.0, Brackley Dev' }),
           onEvent: () => () => {},
         };
       });
@@ -1047,7 +1081,7 @@ async function main() {
       await j10Page.getByText('stray-one.example').first().waitFor();
       await j10Page.getByText('Closing the app drops unsaved reports for unknown domains.').waitFor();
       await j10Page.getByRole('link', { name: 'Settings' }).click();
-      await j10Page.getByText('RecordReport 0.1.1, Brackley Dev').waitFor();
+      await j10Page.getByText('RecordReport 0.2.0, Brackley Dev').waitFor();
       await j10Page.getByRole('link', { name: 'Reports' }).click();
       await j10Page.getByText('stray-one.example').first().waitFor();
       await j10Page.getByRole('button', { name: 'Add report files' }).click();
@@ -1236,7 +1270,7 @@ async function main() {
       await m5Page.getByRole('button', { name: 'Manage' }).click();
       await m5Page.getByRole('button', { name: 'Remove northgate.example' }).click();
       await m5Page.getByRole('button', { name: 'Confirm remove' }).click();
-      await m5Page.getByRole('heading', { name: 'Estate' }).waitFor();
+      await m5Page.getByRole('heading', { name: 'Estate', exact: true }).waitFor();
       await m5Page.getByText('Removed northgate.example').waitFor();
       await m5Page.getByRole('button', { name: 'Add domains' }).click();
       await m5Page.locator('#add-domains-form textarea').fill('northgate.example');
@@ -1251,7 +1285,7 @@ async function main() {
       await m5Page.getByRole('heading', { name: 'northgate.example' }).waitFor();
       await m5Page.evaluate(() => window.__RECORDREPORT_MOCK_API__.deleteDomain(2));
       await m5Page.getByRole('link', { name: 'Reports' }).click();
-      await m5Page.getByRole('heading', { name: 'Estate' }).waitFor();
+      await m5Page.getByRole('heading', { name: 'Estate', exact: true }).waitFor();
       await m5Page.getByText('That domain has been removed.').waitFor();
       const bodyText = await m5Page.locator('body').innerText();
       if (bodyText.toLowerCase().includes('record not found')) {
@@ -1350,7 +1384,7 @@ async function main() {
         // N5: Dashboard "What needs doing", idle summary link, clickable stage chevron -> Estate filtered.
         await run.page.getByRole('heading', { name: 'What needs doing' }).waitFor();
         await run.page.locator('.pipe button').filter({ hasText: 'Fix records' }).click();
-        await run.page.getByRole('heading', { name: 'Estate' }).waitFor();
+        await run.page.getByRole('heading', { name: 'Estate', exact: true }).waitFor();
         if ((await run.page.getByLabel('Stage').inputValue()) !== 'fix_records') {
           throw new Error('N5 clicking Fix records chevron did not filter Estate to fix_records');
         }
@@ -1757,7 +1791,7 @@ async function main() {
               rdnsInProgress: false, pendingUnknownDomains: [...unknown],
             };
           },
-          getSettings: async () => ({ appearance: 'system', stageDays: 30, reportDaysNeeded: 25, reportWindowDays: 30, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '', appName: 'RecordReport', appVersion: '0.1.1', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.1, Brackley Dev' }),
+          getSettings: async () => ({ appearance: 'system', stageDays: 30, reportDaysNeeded: 25, reportWindowDays: 30, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '', appName: 'RecordReport', appVersion: '0.2.0', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.2.0, Brackley Dev' }),
           getLatestCheckSummary: async () => ({ total: 0, results: [] }),
           setHasUnsavedChanges: async () => {},
           onEvent: () => () => {},
@@ -1787,7 +1821,7 @@ async function main() {
       }
       await page.goto(`${url}/#dashboard`, { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: 'Check domains' }).click();
-      await page.getByRole('heading', { name: 'Estate' }).waitFor();
+      await page.getByRole('heading', { name: 'Estate', exact: true }).waitFor();
 
       await page.goto(`${url}/#dashboard`, { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: 'View reports' }).click();
@@ -1811,7 +1845,7 @@ async function main() {
 
       // Swap back to Estate and Client: upload summaries must NOT appear there.
       await page.getByRole('link', { name: 'Estate' }).click();
-      await page.getByRole('heading', { name: 'Estate' }).waitFor();
+      await page.getByRole('heading', { name: 'Estate', exact: true }).waitFor();
       if ((await page.getByText(/Upload summary/).count()) > 0) {
         throw new Error('Upload summaries leaked onto Estate screen');
       }
@@ -1917,7 +1951,7 @@ async function main() {
               })),
             };
           },
-          getSettings: async () => ({ appearance: 'system', stageDays: 30, reportDaysNeeded: 25, reportWindowDays: 30, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '', appName: 'RecordReport', appVersion: '0.1.1', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.1, Brackley Dev' }),
+          getSettings: async () => ({ appearance: 'system', stageDays: 30, reportDaysNeeded: 25, reportWindowDays: 30, passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3, usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct', confirmedDestinations: [], dbPath: '', appName: 'RecordReport', appVersion: '0.2.0', publisher: 'Brackley Dev', appFooter: 'RecordReport 0.2.0, Brackley Dev' }),
           getLatestCheckSummary: async () => ({ total: 0, results: [] }),
           setHasUnsavedChanges: async () => {},
           onEvent: () => () => {},
@@ -1956,17 +1990,17 @@ async function main() {
         await page.addInitScript((installed) => {
           const listeners = {};
           let upd = {
-            currentVersion: '0.1.1',
-            availableVersion: '0.2.0',
-            releasePageUrl: 'https://github.com/nova-jb-dev/RecordReport/releases/tag/v0.2.0',
+            currentVersion: '0.2.0',
+            availableVersion: '0.3.0',
+            releasePageUrl: 'https://github.com/nova-jb-dev/RecordReport/releases/tag/v0.3.0',
             canSelfUpdate: installed,
             checkDaily: true,
             status: 'available',
             downloadPercent: 0,
             bannerDismissed: false,
             hasWaitingUpdate: true,
-            lastCheckedAt: '2026-12-29T10:00:00Z',
-            lastResult: 'Version 0.2.0 is available.',
+            lastCheckedAt: '2026-12-31T10:00:00Z',
+            lastResult: 'Version 0.3.0 is available.',
             error: '',
           };
           const emit = (name, data) => {
@@ -1983,8 +2017,8 @@ async function main() {
               appearance: 'dark', stageDays: 30, reportDaysNeeded: 25, reportWindowDays: 30,
               passRatePct: 98, lowVolumeMin: 100, reviewMonthsChange: 1, reviewMonthsTarget: 3,
               usualMailboxes: ['quarantine'], dnsConcurrency: 20, activeDnsRoute: 'direct',
-              confirmedDestinations: [], dbPath: '', appName: 'RecordReport', appVersion: '0.1.1',
-              publisher: 'Brackley Dev', appFooter: 'RecordReport 0.1.1, Brackley Dev',
+              confirmedDestinations: [], dbPath: '', appName: 'RecordReport', appVersion: '0.2.0',
+              publisher: 'Brackley Dev', appFooter: 'RecordReport 0.2.0, Brackley Dev',
             }),
             getUpdateState: async () => ({ ...upd }),
             setCheckUpdatesDaily: async (enabled) => {
@@ -2019,7 +2053,7 @@ async function main() {
         }, canSelfUpdate);
 
         await page.goto(`${url}/#dashboard`, { waitUntil: 'networkidle' });
-        await page.locator('.update-banner').getByText('Update available: Version 0.2.0').waitFor();
+        await page.locator('.update-banner').getByText('Update available: Version 0.3.0').waitFor();
         if (canSelfUpdate) {
           await page.locator('.update-banner').getByRole('button', { name: 'Download update' }).waitFor();
           // Dismiss with Later -> banner hides, Settings still shows the waiting update so user can get back to it.
@@ -2028,9 +2062,9 @@ async function main() {
             throw new Error('Update banner did not hide after clicking Later');
           }
           await page.getByRole('link', { name: 'Settings' }).click();
-          await page.getByText('Version 0.2.0 is available.').first().waitFor();
+          await page.getByText('Version 0.3.0 is available.').first().waitFor();
           await page.getByRole('button', { name: 'Download update' }).click();
-          await page.locator('.update-banner').getByText('Version 0.2.0 is ready. RecordReport will close, update and open again.').waitFor();
+          await page.locator('.update-banner').getByText('Version 0.3.0 is ready. RecordReport will close, update and open again.').waitFor();
           await page.locator('.update-banner').getByRole('button', { name: 'Update and restart' }).click();
           const installed = await page.evaluate(() => window.__installedUpdate);
           if (!installed) throw new Error('Update and restart did not invoke installUpdate');

@@ -110,6 +110,25 @@ export function OpenUpdateReleasePage(): $CancellablePromise<void> {
 }
 
 /**
+ * PreviewPruneOldReports counts raw reports and rows older than keepDays without modifying the database.
+ */
+export function PreviewPruneOldReports(keepDays: number): $CancellablePromise<$models.PruneReportsPreviewDTO> {
+    return $Call.ByID(4050098462, keepDays).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
+ * PruneOldReports creates an automatic pre-prune safety backup and deletes raw reports/rows older than keepDays,
+ * while preserving stage history, sender names/decisions, reviews, and confirmed report destinations.
+ */
+export function PruneOldReports(keepDays: number): $CancellablePromise<$models.PruneReportsResultDTO> {
+    return $Call.ByID(3972304690, keepDays).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
  * RemoveConfirmedDestination deletes a confirmed shared-client or accepted third-party RUA destination.
  */
 export function RemoveConfirmedDestination(id: number): $CancellablePromise<$models.SettingsDTO> {
@@ -182,11 +201,13 @@ export function SetHasUnsavedChanges(dirty: boolean): $CancellablePromise<void> 
  */
 export function TestDNSRoute(): $CancellablePromise<$models.DNSRouteTestDTO> {
     return $Call.ByID(2636033166).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType4($result);
     });
 }
 
 // Private type creation functions
 const $$createType0 = update$0.State.createFrom;
 const $$createType1 = $models.SettingsDTO.createFrom;
-const $$createType2 = $models.DNSRouteTestDTO.createFrom;
+const $$createType2 = $models.PruneReportsPreviewDTO.createFrom;
+const $$createType3 = $models.PruneReportsResultDTO.createFrom;
+const $$createType4 = $models.DNSRouteTestDTO.createFrom;

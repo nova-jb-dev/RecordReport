@@ -46,6 +46,7 @@ type DashboardDomainItem struct {
 	SPFStatus         string `json:"spfStatus"`
 	DKIMStatus        string `json:"dkimStatus"`
 	DMARCStatus       string `json:"dmarcStatus"`
+	MissingRUA        bool   `json:"missingRua,omitempty"`
 	LastCheckedAt     string `json:"lastCheckedAt,omitempty"`
 	NextReviewDue     string `json:"nextReviewDue,omitempty"`
 	ReviewStatus      string `json:"reviewStatus,omitempty"`
@@ -86,6 +87,7 @@ type EstateDomainItem struct {
 	SPFStatus         string `json:"spfStatus"`
 	DKIMStatus        string `json:"dkimStatus"`
 	DMARCStatus       string `json:"dmarcStatus"`
+	MissingRUA        bool   `json:"missingRua,omitempty"`
 	LastCheckedAt     string `json:"lastCheckedAt,omitempty"`
 	NextReviewDue     string `json:"nextReviewDue,omitempty"`
 	ReviewStatus      string `json:"reviewStatus,omitempty"`
@@ -106,13 +108,23 @@ type EstateClientGroup struct {
 
 // EstateData is returned by DashboardService.GetEstate for fast rendering at scale.
 type EstateData struct {
-	Clients      []ClientDTO         `json:"clients"`
-	Groups       []EstateClientGroup `json:"groups"`
-	StageCounts  StageCountsDTO      `json:"stageCounts"`
-	TotalClients int                 `json:"totalClients"`
-	TotalDomains int                 `json:"totalDomains"`
-	FixCount     int                 `json:"fixCount"`
-	OverdueCount int                 `json:"overdueCount"`
+	Clients         []ClientDTO         `json:"clients"`
+	Groups          []EstateClientGroup `json:"groups"`
+	StageCounts     StageCountsDTO      `json:"stageCounts"`
+	TotalClients    int                 `json:"totalClients"`
+	TotalDomains    int                 `json:"totalDomains"`
+	FixCount        int                 `json:"fixCount"`
+	OverdueCount    int                 `json:"overdueCount"`
+	MissingRUACount int                 `json:"missingRuaCount"`
+}
+
+// EstateExportRequest captures active Estate filters for filtered or full CSV/PDF export.
+type EstateExportRequest struct {
+	UseFilters bool   `json:"useFilters"`
+	ClientID   int64  `json:"clientId"`
+	Stage      string `json:"stage"`
+	Query      string `json:"query"`
+	MissingRUA bool   `json:"missingRua"`
 }
 
 // ClientDomainRowDTO is one expandable domain row on the Client screen.
@@ -127,6 +139,7 @@ type ClientDomainRowDTO struct {
 	SPFStatus         string               `json:"spfStatus"`
 	DKIMStatus        string               `json:"dkimStatus"`
 	DMARCStatus       string               `json:"dmarcStatus"`
+	MissingRUA        bool                 `json:"missingRua,omitempty"`
 	CheckedAt         string               `json:"checkedAt,omitempty"`
 	NextReviewDue     string               `json:"nextReviewDue,omitempty"`
 	ReviewStatus      string               `json:"reviewStatus,omitempty"`
@@ -213,6 +226,7 @@ type CheckDomainResultDTO struct {
 	SPFStatus            string               `json:"spfStatus"`
 	DKIMStatus           string               `json:"dkimStatus"`
 	DMARCStatus          string               `json:"dmarcStatus"`
+	MissingRUA           bool                 `json:"missingRua,omitempty"`
 	CurrentStage         string               `json:"currentStage"`
 	StageLabel           string               `json:"stageLabel"`
 	DNSRoute             string               `json:"dnsRoute"`
@@ -294,6 +308,7 @@ type DomainDetailDTO struct {
 	SPFStatus             string                  `json:"spfStatus"`
 	DKIMStatus            string                  `json:"dkimStatus"`
 	DMARCStatus           string                  `json:"dmarcStatus"`
+	MissingRUA            bool                    `json:"missingRua,omitempty"`
 	DNSRoute              string                  `json:"dnsRoute,omitempty"`
 	CachedWarning         bool                    `json:"cachedWarning"`
 	LastCheckedAt         string                  `json:"lastCheckedAt,omitempty"`
@@ -439,6 +454,7 @@ type DomainReportsDTO struct {
 	NeedsReportAddress    bool                     `json:"needsReportAddress,omitempty"`
 	ReportCount           int                      `json:"reportCount"`
 	WindowDays            int                      `json:"windowDays"`
+	ViewWindowDays        int                      `json:"viewWindowDays"`
 	CoveredDaysCount      int                      `json:"coveredDaysCount"`
 	MissingSummary        string                   `json:"missingSummary"`
 	WindowStartLabel      string                   `json:"windowStartLabel"`
@@ -544,4 +560,23 @@ type DNSRouteTestDTO struct {
 	RouteLabel    string `json:"routeLabel"`
 	CachedWarning bool   `json:"cachedWarning"`
 	Detail        string `json:"detail"`
+}
+
+// PruneReportsPreviewDTO previews how many raw reports and rows will be removed before housekeeping runs.
+type PruneReportsPreviewDTO struct {
+	KeepDays         int    `json:"keepDays"`
+	CutoffDate       string `json:"cutoffDate"`
+	ReportsToDelete  int64  `json:"reportsToDelete"`
+	RowsToDelete     int64  `json:"rowsToDelete"`
+	RemainingReports int64  `json:"remainingReports"`
+}
+
+// PruneReportsResultDTO summarises a completed report housekeeping prune and its safety backup.
+type PruneReportsResultDTO struct {
+	KeepDays         int    `json:"keepDays"`
+	CutoffDate       string `json:"cutoffDate"`
+	DeletedReports   int64  `json:"deletedReports"`
+	DeletedRows      int64  `json:"deletedRows"`
+	RemainingReports int64  `json:"remainingReports"`
+	BackupPath       string `json:"backupPath"`
 }

@@ -30,15 +30,24 @@ RecordReport never changes DNS or opens a mailbox. You publish the records and a
 
 ## The four stages
 
-**Fix records.** SPF, DKIM or DMARC is missing or broken. Fix this first.
+**Fix records.** SPF, DKIM or DMARC is missing or broken, or a `p=none` domain has no `rua` reporting address yet. Fix this first.
 
-**Monitor (`p=none`).** Nothing is blocked. Reports show who is sending as the domain.
+**Monitor (`p=none` with `rua`).** Nothing is blocked, and daily reports are arriving so you can see who is sending as the domain.
 
 **Quarantine (`p=quarantine`).** Email that fails usually goes to junk.
 
 **Reject (`p=reject`).** Email that fails is refused. This is the target for most domains.
 
 Move one stage at a time. A parked domain, which sends no email, can go straight to Reject.
+
+### Reading the DMARC badge colours
+
+- **Green (`✓ DMARC`):** Enforcing (`p=quarantine` or `p=reject`) with a valid `rua` address and no warnings.
+- **Sky blue (`👁 DMARC`):** Actively monitoring (`p=none`) with a valid `rua` address and no other warnings.
+- **Burnt orange (`⊘ DMARC`):** Valid DMARC record, but **no `rua` reporting address** is set — you won't receive reports until you add one. Non-parked `p=none` domains without `rua` are held in **Fix records · No RUA**; enforcing domains show **Quarantine · No RUA** or **Reject · No RUA**.
+- **Amber (`! DMARC`):** Other DMARC warning (for example `pct` below 100, `t=y`, a weaker `sp=`, or an unauthorised external `rua`).
+- **Indigo (`? DMARC`):** External `rua` address waiting for your confirmation on the Domain screen.
+- **Red (`× DMARC`):** DMARC record is missing or broken.
 
 ## Getting the reports
 
@@ -68,7 +77,9 @@ Do this once a month for each domain. Open **Reports**, then pick the domain in 
 
 Then scroll down to **Who is sending as this domain** and mark every sender.
 
-**Sharing a report with a supplier.** At the bottom of **Reports**, use **Export report for supplier** to save a CSV file (**Export report (CSV)**) or copy a plain-text summary (**Copy summary**) showing days covered, senders, email counts, and SPF, DKIM and DMARC status. Use the **Standard / Detailed** switch beside the text to choose between a grouped summary matching the table on screen (**Standard**) or one row per source IP with reverse DNS (**Detailed**). Your choice is remembered across domains and restarts.
+**Look across longer periods.** Use the **30 days / 60 days / 90 days / All time** switcher above the coverage chart to inspect older report history. The five move-forward checks always stay strictly on the 30-day window.
+
+**Sharing a report with a supplier.** At the bottom of **Reports**, use **Export report for supplier** to save a CSV file (**Export report (CSV)**) or copy a plain-text summary (**Copy summary**) showing days covered, senders, email counts, and SPF, DKIM and DMARC status for the date window you have selected. Use the **Standard / Detailed** switch beside the text to choose between a grouped summary matching the table on screen (**Standard**) or one row per source IP with reverse DNS (**Detailed**). Your choice is remembered across domains and restarts.
 
 ## Marking senders
 
@@ -172,7 +183,7 @@ These are only examples. Always copy the record from the app, because it is made
 
 ![The next record, with the copy, check DNS and calendar buttons numbered](guide-images/domain-6-next-record.png)
 
-1. **Tell the client first.** Then choose **Copy host** and **Copy value**, and change the existing DMARC record in their DNS. Don't add a second one, because a domain can only have one.
+1. **Tell the client first.** Then choose **Copy host** and **Copy value**, or choose **Copy DNS request** to copy a ready-to-paste `Record Type` / `Host` (with the short auto-fill hint) / `Points to address` block for a client email or DNS-host ticket. Change the existing DMARC record in their DNS — don't add a second one, because a domain can only have one.
 2. Choose **I've published it, check DNS**. The domain moves to its new stage and the 30 days start again.
 3. Choose **Add review to calendar**, so you remember to come back in a month.
 
@@ -204,7 +215,9 @@ You may be asked to confirm that the other domain belongs to the same client. DN
 
 - Choose **New client** to add a client's name, **DNS Host**, notes and optional initial domains in one step. When **DNS Host** is filled in, it appears as **Provider** next to **Last checked** on the client's page and can be searched from **Estate**.
 - Choose **Import file** to bulk-import domains from a `.csv` or `.txt` file. Choose **Download template (.csv)** for a ready-made spreadsheet (`domain,client,dns_host,notes`) that automatically creates clients with their DNS host and notes and assigns each domain to them.
-- Choose a client to see its provider and notes, check all its domains, jump to **View reports**, or add more domains. Returning to **Estate** brings you back to where you scrolled.
+- Use the **Stages** dropdown (which shows live domain counts for **All stages**, **Fix records**, **Monitor**, **Quarantine**, **Reject**, and **Missing RUA**) alongside the client filter and search bar to focus on domains that need attention.
+- At the bottom of **Estate**, choose **Export CSV** or **Export PDF** to export companies, domains, stages, and granular SPF, DKIM and DMARC statuses (`Pass`, `Monitor`, `No RUA`, `Warning`, `Review`, `Fail`, `Not needed`). If any filter is active, RecordReport asks whether to export only the filtered list or the full estate.
+- Choose a client to see its provider and notes, check all its domains, jump to **View reports**, add more domains, or use **Export client summary** (**Copy summary** / **Export CSV**) at the bottom of the client page. Returning to **Estate** brings you back to where you scrolled.
 - Choose a domain to see its records, next step and history.
 - To move a domain to another client, open it and choose **Manage**. If you add or import a domain that already belongs to another client, it stays there and RecordReport offers **Move it here**.
 
@@ -225,4 +238,4 @@ Everything is stored on this computer. RecordReport only goes online for two thi
 - **DNS lookups** for the domains you check (and reverse DNS for source IPs in imported reports). If direct DNS is blocked, it uses Cloudflare or Google DNS instead, and they can see which names it looks up.
 - **Signed update checks** (on by default, at most once a day, or when you click **Check now** in **Settings**). RecordReport checks GitHub Releases sending only `User-Agent: RecordReport` with no user, client, domain or PC data. Every update is cryptographically signed and checked against keys built into the app before anything is downloaded or installed, and nothing is downloaded or installed without your click. You can turn off daily checks in **Settings → Updates**.
 
-Use **Back up** in **Settings** to save a copy. You can also switch between **Light**, **Dark** and **Match system** there. The backup contains client names and report data, so store it somewhere safe.
+Use **Back up** in **Settings** to save a copy. You can also switch between **Light**, **Dark** and **Match system** there, and use **Report housekeeping** to prune older raw DMARC report rows (keeping the last 90, 180 or 365 days) after an automatic safety backup — stage history, sender names, **Genuine** / **Not ours** decisions, reviews and confirmed destinations are always kept. The backup contains client names and report data, so store it somewhere safe.

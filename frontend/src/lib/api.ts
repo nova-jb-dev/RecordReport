@@ -16,8 +16,11 @@ import {
   type DomainImportPreviewDTO,
   type DomainReportsDTO,
   type EstateData,
+  type EstateExportRequest,
   type ImportDomainsFileRequest,
   type ImportSummaryDTO,
+  type PruneReportsPreviewDTO,
+  type PruneReportsResultDTO,
   type UnknownReportDomainDTO,
   type UploadStateDTO,
   type ParseDomainPreview,
@@ -59,6 +62,10 @@ export interface RecordReportAPI {
   updateClient(id: number, name: string, notes: string, dnsHost?: string): Promise<ClientDTO>;
   deleteClient(id: number): Promise<void>;
   deleteClientKeepDomains(id: number): Promise<void>;
+  exportEstateCSV?(req: EstateExportRequest): Promise<string>;
+  exportEstatePDF?(req: EstateExportRequest): Promise<string>;
+  getClientSummaryText?(clientId: number): Promise<string>;
+  exportClientSummaryCSV?(clientId: number): Promise<string>;
 
   // Check & Import
   parseDomainInput(raw: string): Promise<ParseDomainPreview>;
@@ -89,9 +96,11 @@ export interface RecordReportAPI {
   removeCustomSelector(domainId: number, selector: string): Promise<DomainDetailDTO>;
   deleteDomain(domainId: number): Promise<void>;
   exportReviewICS(domainId: number): Promise<string>;
+  formatDNSRequest?(domainId: number, recordType: string, host: string, value: string): Promise<string>;
 
   // Reports
   getDomainReports(domainId: number): Promise<DomainReportsDTO>;
+  getDomainReportsWindow?(domainId: number, windowDays: number): Promise<DomainReportsDTO>;
   pickAndImportReports(activeDomainId: number): Promise<ImportSummaryDTO>;
   cancelImport(): Promise<boolean>;
   getUploadState(): Promise<UploadStateDTO>;
@@ -105,7 +114,9 @@ export interface RecordReportAPI {
   mergeSenders(domainId: number, targetSenderId: number, sourceIds: number[]): Promise<DomainReportsDTO>;
   splitSender(domainId: number, senderId: number, identityIds: number[]): Promise<DomainReportsDTO>;
   exportDomainReportCSV?(domainId: number, detailed: boolean): Promise<string>;
+  exportDomainReportCSVWindow?(domainId: number, detailed: boolean, windowDays: number): Promise<string>;
   getDomainReportTextSummary?(domainId: number, detailed: boolean): Promise<string>;
+  getDomainReportTextSummaryWindow?(domainId: number, detailed: boolean, windowDays: number): Promise<string>;
 
   // Settings
   getSettings(): Promise<SettingsDTO>;
@@ -118,6 +129,8 @@ export interface RecordReportAPI {
   backupDatabase(): Promise<string>;
   restoreDatabase(): Promise<boolean>;
   exportCSV(): Promise<string>;
+  previewPruneOldReports?(keepDays: number): Promise<PruneReportsPreviewDTO>;
+  pruneOldReports?(keepDays: number): Promise<PruneReportsResultDTO>;
   getThirdPartyNotices(): Promise<string>;
   setHasUnsavedChanges?(dirty: boolean): Promise<void>;
   confirmCloseApp?(): Promise<void>;
@@ -143,6 +156,10 @@ const wailsAPI: RecordReportAPI = {
   updateClient: (id, name, notes, dnsHost = '') => DashboardService.UpdateClient(id, name, notes, dnsHost),
   deleteClient: (id) => DashboardService.DeleteClient(id),
   deleteClientKeepDomains: (id) => DashboardService.DeleteClientKeepDomains(id),
+  exportEstateCSV: (req) => DashboardService.ExportEstateCSV(req),
+  exportEstatePDF: (req) => DashboardService.ExportEstatePDF(req),
+  getClientSummaryText: (clientId) => DashboardService.GetClientSummaryText(clientId),
+  exportClientSummaryCSV: (clientId) => DashboardService.ExportClientSummaryCSV(clientId),
 
   parseDomainInput: (raw) => CheckService.ParseDomainInput(raw),
   openDomainListFile: () => CheckService.OpenDomainListFile(),
@@ -171,8 +188,12 @@ const wailsAPI: RecordReportAPI = {
   removeCustomSelector: (domainId, selector) => DomainService.RemoveCustomSelector(domainId, selector),
   deleteDomain: (domainId) => DomainService.DeleteDomain(domainId),
   exportReviewICS: (domainId) => DomainService.ExportReviewICS(domainId),
+  formatDNSRequest: (domainId, recordType, host, value) =>
+    DomainService.FormatDNSRequest(domainId, recordType, host, value),
 
   getDomainReports: (domainId) => ReportService.GetDomainReports(domainId),
+  getDomainReportsWindow: (domainId, windowDays) =>
+    ReportService.GetDomainReportsWindow(domainId, windowDays),
   pickAndImportReports: (activeDomainId) => ReportService.PickAndImportReports(activeDomainId),
   cancelImport: () => ReportService.CancelImport(),
   getUploadState: () => ReportService.GetUploadState(),
@@ -191,8 +212,12 @@ const wailsAPI: RecordReportAPI = {
   splitSender: (domainId, senderId, identityIds) =>
     ReportService.SplitSender(domainId, senderId, identityIds),
   exportDomainReportCSV: (domainId, detailed) => ReportService.ExportDomainReportCSV(domainId, detailed),
+  exportDomainReportCSVWindow: (domainId, detailed, windowDays) =>
+    ReportService.ExportDomainReportCSVWindow(domainId, detailed, windowDays),
   getDomainReportTextSummary: (domainId, detailed) =>
     ReportService.GetDomainReportTextSummary(domainId, detailed),
+  getDomainReportTextSummaryWindow: (domainId, detailed, windowDays) =>
+    ReportService.GetDomainReportTextSummaryWindow(domainId, detailed, windowDays),
 
   getSettings: () => SettingsService.GetSettings(),
   setAppearance: (mode) => SettingsService.SetAppearance(mode),
@@ -204,6 +229,8 @@ const wailsAPI: RecordReportAPI = {
   backupDatabase: () => SettingsService.BackupDatabase(),
   restoreDatabase: () => SettingsService.RestoreDatabase(),
   exportCSV: () => SettingsService.ExportCSV(),
+  previewPruneOldReports: (keepDays) => SettingsService.PreviewPruneOldReports(keepDays),
+  pruneOldReports: (keepDays) => SettingsService.PruneOldReports(keepDays),
   getThirdPartyNotices: () => SettingsService.GetThirdPartyNotices(),
   setHasUnsavedChanges: (dirty) => SettingsService.SetHasUnsavedChanges(dirty),
   confirmCloseApp: () => SettingsService.ConfirmCloseApp(),
@@ -267,12 +294,16 @@ export function errorMessage(err: unknown): string {
   return raw;
 }
 
-export function statusTagKind(st: string): 'ok' | 'warn' | 'fail' | 'rev' | 'off' {
+export function statusTagKind(st: string): 'ok' | 'mon' | 'norua' | 'warn' | 'fail' | 'rev' | 'off' {
   switch (st) {
     case 'ok':
     case 'pass':
     case 'matches':
       return 'ok';
+    case 'mon':
+      return 'mon';
+    case 'norua':
+      return 'norua';
     case 'warn':
     case 'pass_with_notes':
     case 'mismatch':

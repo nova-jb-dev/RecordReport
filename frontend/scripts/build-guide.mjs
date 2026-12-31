@@ -87,6 +87,12 @@ while (idx < lines.length) {
     idx++;
     continue;
   }
+  if (trimmed.startsWith('### ')) {
+    const title = trimmed.slice(4).trim();
+    articleParts.push(`<h3>${escHtml(title)}</h3>`);
+    idx++;
+    continue;
+  }
   if (trimmed.startsWith('|')) {
     const tableLines = [];
     while (idx < lines.length && lines[idx].trim().startsWith('|')) {
@@ -173,6 +179,10 @@ while (idx < lines.length) {
   ) {
     paraLines.push(lines[idx].trim());
     idx++;
+  }
+  if (paraLines.length === 0) {
+    idx++;
+    continue;
   }
   articleParts.push(`<p>${renderInline(paraLines.join(' '))}</p>`);
 }

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/nova-jb-dev/RecordReport/internal/appinfo"
 	"github.com/nova-jb-dev/RecordReport/internal/dnsx"
@@ -306,6 +307,78 @@ func (s *SettingsService) ExportCSV() (string, error) {
 		return "", err
 	}
 	return dest, nil
+}
+
+func validatePruneKeepDays(keepDays int) error {
+	if keepDays < limits.MinReportRetentionDays || keepDays > limits.MaxReportRetentionDays {
+		return fmt.Errorf("keep days must be between %d and %d", limits.MinReportRetentionDays, limits.MaxReportRetentionDays)
+	}
+	return nil
+}
+
+func (s *SettingsService) pruneCutoff(keepDays int) (time.Time, int64) {
+	nowUTC := s.b.clk.NowUTC()
+	todayUTC := time.Date(nowUTC.Year(), nowUTC.Month(), nowUTC.Day(), 0, 0, 0, 0, time.UTC)
+	cutoff := todayUTC.AddDate(0, 0, -keepDays)
+	return cutoff, cutoff.Unix()
+}
+
+// PreviewPruneOldReports counts raw reports and rows older than keepDays without modifying the database.
+func (s *SettingsService) PreviewPruneOldReports(keepDays int) (PruneReportsPreviewDTO, error) {
+	if err := validatePruneKeepDays(keepDays); err != nil {
+		return PruneReportsPreviewDTO{}, err
+	}
+	cutoff, cutoffUnix := s.pruneCutoff(keepDays)
+	stats, err := s.b.st.CountPrunableReports(s.b.ctx, cutoffUnix)
+	if err != nil {
+		return PruneReportsPreviewDTO{}, fmt.Errorf("count old reports: %w", err)
+	}
+	return PruneReportsPreviewDTO{
+		KeepDays:         keepDays,
+		CutoffDate:       cutoff.Format("2 Jan 2006"),
+		ReportsToDelete:  stats.ReportsCount,
+		RowsToDelete:     stats.RowsCount,
+		RemainingReports: stats.RemainingReports,
+	}, nil
+}
+
+// PruneOldReports creates an automatic pre-prune safety backup and deletes raw reports/rows older than keepDays,
+// while preserving stage history, sender names/decisions, reviews, and confirmed report destinations.
+func (s *SettingsService) PruneOldReports(keepDays int) (PruneReportsResultDTO, error) {
+	if err := validatePruneKeepDays(keepDays); err != nil {
+		return PruneReportsResultDTO{}, err
+	}
+	cutoff, cutoffUnix := s.pruneCutoff(keepDays)
+	preview, err := s.b.st.CountPrunableReports(s.b.ctx, cutoffUnix)
+	if err != nil {
+		return PruneReportsResultDTO{}, fmt.Errorf("count old reports: %w", err)
+	}
+	if preview.ReportsCount == 0 {
+		return PruneReportsResultDTO{
+			KeepDays:         keepDays,
+			CutoffDate:       cutoff.Format("2 Jan 2006"),
+			RemainingReports: preview.RemainingReports,
+		}, nil
+	}
+
+	backupDir := filepath.Join(filepath.Dir(s.b.st.DBPath()), "backups")
+	backupPath := filepath.Join(backupDir, fmt.Sprintf("pre-prune-%s.db", s.b.clk.NowUTC().Format("20060102-150405")))
+	if err := s.b.st.Backup(s.b.ctx, backupPath); err != nil {
+		return PruneReportsResultDTO{}, fmt.Errorf("create safety backup before pruning: %w", err)
+	}
+
+	stats, err := s.b.st.PruneReportsBefore(s.b.ctx, cutoffUnix)
+	if err != nil {
+		return PruneReportsResultDTO{}, fmt.Errorf("prune old reports: %w", err)
+	}
+	return PruneReportsResultDTO{
+		KeepDays:         keepDays,
+		CutoffDate:       cutoff.Format("2 Jan 2006"),
+		DeletedReports:   stats.ReportsCount,
+		DeletedRows:      stats.RowsCount,
+		RemainingReports: stats.RemainingReports,
+		BackupPath:       backupPath,
+	}, nil
 }
 
 // GetThirdPartyNotices returns the full licence texts, copyrights, and notices for RecordReport (J8).

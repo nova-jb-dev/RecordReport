@@ -7,6 +7,7 @@
   import type { ConfirmedDestination } from '../../bindings/github.com/nova-jb-dev/RecordReport/internal/store';
   import type {
     DNSRouteTestDTO,
+    PruneReportsPreviewDTO,
     SettingsDTO,
   } from '../../bindings/github.com/nova-jb-dev/RecordReport/internal/ui';
 
@@ -45,6 +46,48 @@
   let updateState = $state<UpdateStateDTO | null>(null);
   let checkingUpdates = $state(false);
   let updateBusy = $state(false);
+
+  let pruneKeepDays = $state(90);
+  let prunePreview = $state<PruneReportsPreviewDTO | null>(null);
+  let pruneLoading = $state(false);
+  let pruning = $state(false);
+  let showPruneConfirm = $state(false);
+
+  async function loadPrunePreview(days = pruneKeepDays) {
+    if (!getAPI().previewPruneOldReports) return;
+    pruneLoading = true;
+    try {
+      prunePreview = await getAPI().previewPruneOldReports!(days);
+    } catch {
+      prunePreview = null;
+    } finally {
+      pruneLoading = false;
+    }
+  }
+
+  async function changePruneKeepDays(nextDays: number) {
+    pruneKeepDays = nextDays;
+    await loadPrunePreview(nextDays);
+  }
+
+  async function runPruneOldReports() {
+    if (!getAPI().pruneOldReports || pruning) return;
+    pruning = true;
+    showPruneConfirm = false;
+    try {
+      const res = await getAPI().pruneOldReports!(pruneKeepDays);
+      if (res.deletedReports === 0) {
+        onToast('No reports older than that threshold');
+      } else {
+        onToast(`Removed ${res.deletedReports} old ${res.deletedReports === 1 ? 'report' : 'reports'} (backup saved)`);
+      }
+      await loadPrunePreview(pruneKeepDays);
+    } catch (err) {
+      onToast(errorMessage(err));
+    } finally {
+      pruning = false;
+    }
+  }
 
   function syncForm(s: SettingsDTO) {
     settings = s;
@@ -87,6 +130,7 @@
       ]);
       syncForm(s);
       if (u) updateState = u;
+      void loadPrunePreview(pruneKeepDays);
     } catch (e) {
       loadError = errorMessage(e);
     }
@@ -347,7 +391,7 @@
     <div>
       <b>Updates</b><br />
       <span class="dim sm">
-        Version {updateState?.currentVersion || settings?.appVersion || '0.1.1'}.
+        Version {updateState?.currentVersion || settings?.appVersion || '0.2.0'}.
         {#if updateState?.lastResult}
           {formatSentence(updateState.lastResult)}
         {/if}
@@ -569,6 +613,48 @@
   </div>
 </section>
 
+<section class="panel mt-20">
+  <h2>Report housekeeping</h2>
+  <p class="dim sm mt-8 mb-12">
+    Remove older raw DMARC report rows to keep the local database lean. Stage history, sender names,
+    Genuine / Not ours decisions, reviews, and confirmed report destinations are always kept. A safety backup is saved first.
+  </p>
+  <div class="prune-row">
+    <select
+      aria-label="Keep raw reports from the last"
+      value={pruneKeepDays}
+      onchange={(e) => changePruneKeepDays(Number((e.currentTarget as HTMLSelectElement).value))}
+    >
+      <option value={90}>Keep last 90 days</option>
+      <option value={180}>Keep last 180 days</option>
+      <option value={365}>Keep last 365 days</option>
+    </select>
+    <button
+      class="b danger"
+      type="button"
+      disabled={pruning || pruneLoading || !prunePreview || prunePreview.reportsToDelete === 0}
+      onclick={() => (showPruneConfirm = true)}
+    >
+      {pruning ? 'Removing...' : 'Remove older reports'}
+    </button>
+  </div>
+  {#if pruneLoading}
+    <p class="dim sm mt-8">Checking stored reports...</p>
+  {:else if prunePreview}
+    <p class="dim sm mt-8">
+      {#if prunePreview.reportsToDelete === 0}
+        No raw reports older than {prunePreview.cutoffDate} ({prunePreview.remainingReports} stored).
+      {:else}
+        {prunePreview.reportsToDelete.toLocaleString('en-GB')}
+        {prunePreview.reportsToDelete === 1 ? 'report' : 'reports'}
+        ({prunePreview.rowsToDelete.toLocaleString('en-GB')} rows) older than {prunePreview.cutoffDate} will be removed;
+        {prunePreview.remainingReports.toLocaleString('en-GB')} newer
+        {prunePreview.remainingReports === 1 ? 'report' : 'reports'} will stay.
+      {/if}
+    </p>
+  {/if}
+</section>
+
 {#if settings?.appFooter}
   <div class="app-footer">
     <span>{settings.appFooter}</span>
@@ -600,6 +686,25 @@
       <div class="acts">
         <button class="b danger" type="button" onclick={restoreDB}>Choose backup file</button>
         <button class="b" type="button" onclick={() => (showRestoreConfirm = false)}>Cancel</button>
+      </div>
+  </Modal>
+{/if}
+
+{#if showPruneConfirm && prunePreview}
+  <Modal titleId="prune-title" onClose={() => (showPruneConfirm = false)}>
+      <h2 id="prune-title">Remove raw reports older than {prunePreview.keepDays} days?</h2>
+      <p class="dim">
+        This removes {prunePreview.reportsToDelete.toLocaleString('en-GB')}
+        {prunePreview.reportsToDelete === 1 ? 'report' : 'reports'}
+        ({prunePreview.rowsToDelete.toLocaleString('en-GB')} rows) from before {prunePreview.cutoffDate}.
+        Stage history, sender names, classifications, reviews, and confirmed report destinations are kept,
+        and an automatic backup is saved first.
+      </p>
+      <div class="acts">
+        <button class="b danger" type="button" disabled={pruning} onclick={runPruneOldReports}>
+          {pruning ? 'Removing...' : 'Remove older reports'}
+        </button>
+        <button class="b" type="button" onclick={() => (showPruneConfirm = false)}>Cancel</button>
       </div>
   </Modal>
 {/if}

@@ -4,6 +4,22 @@ All notable changes to RecordReport are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-31
+
+Missing-RUA visibility, Estate CSV/PDF and Client exports, ticket-ready DNS request copy, and Reports date windows & housekeeping.
+
+### Added
+- **Missing `rua` visual system & stage clarity:** Healthy monitoring domains (`p=none` with a valid `rua` and no other DMARC warnings) now display a calm sky-blue `👁 DMARC` badge (`Monitor`), while any domain with a valid DMARC record missing a usable `rua` (including parked domains) displays a compact burnt-orange `⊘ DMARC` badge (`No RUA`) and a burnt-orange **No reporting address (rua) set** callout banner on **Domain**.
+- **Estate live stage counts & `Missing RUA` filter:** Added live domain counts to every option in the **Estate** **Stages** dropdown (`All stages (N)`, `Fix records (N)`, `Monitor (N)`, `Quarantine (N)`, `Reject (N)`, and `Missing RUA (N)`), updating dynamically with client and search filters.
+- **Ticket-ready DNS change copy on Domain:** Added a **Copy DNS request** button alongside **Copy host** and **Copy value** on every suggested SPF, DMARC, external RUA auth, and rollback record box, copying a ready-to-paste `Record Type` / `Host` (with provider short-host auto-fill hint) / `Points to address` block.
+- **Estate CSV & PDF export with filter-aware prompt:** Added an **Export estate** bar at the bottom of **Estate** (**Export CSV** and **Export PDF**, using pure-Go CGo-free PDF generation and formula-safe CSV) with granular status labels (`Pass`, `Monitor`, `No RUA`, `Warning`, `Review`, `Fail`, `Not needed`). When any filter is active, RecordReport prompts **Export with current filters?** (**Yes** vs **Export full estate**); when unfiltered, it exports the full estate directly.
+- **Per-client status summary export:** Added an **Export client summary** bar at the bottom of **Client** with **Copy summary** (plain text) and **Export CSV** covering DNS host, domains, stages, granular record statuses, next review dates, and blockers.
+- **Reports date-window filter & Settings housekeeping:** Added a rolling **30 days / 60 days / 90 days / All time** switcher on **Reports** (updating the coverage chart, sender counts, and supplier CSV/text exports while keeping the 5-rule move-forward gate on 30 days) and **Report housekeeping** in **Settings** to preview and prune older raw report rows after an automatic `VACUUM INTO` safety backup while preserving stage history, sender names/decisions, reviews, and confirmed report destinations.
+
+### Changed
+- **Non-parked `p=none` without `rua` stage rule:** Non-parked domains with `p=none` and no valid `rua` now start in **Fix records · No RUA** instead of counting as actively in **Monitor**, and advance cleanly into **Monitor** (with a 1-month review) once a valid `rua` is confirmed live in DNS.
+- **Updated User Guide & screenshots:** Documented the new DMARC badge colours, Estate/Client exports, ticket-ready DNS copy, report date windows, and housekeeping in the built-in User Guide, README, and screenshots.
+
 ## [0.1.1] - 2026-12-29
 
 Workflow, supplier export, estate onboarding, and signed self-update release.

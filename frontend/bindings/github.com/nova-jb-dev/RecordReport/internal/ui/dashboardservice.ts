@@ -39,12 +39,40 @@ export function DeleteClientKeepDomains(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * ExportClientSummaryCSV opens a native OS Save dialog and writes a formula-safe CSV summary for one client.
+ */
+export function ExportClientSummaryCSV(clientID: number): $CancellablePromise<string> {
+    return $Call.ByID(3783278690, clientID);
+}
+
+/**
+ * ExportEstateCSV opens a native OS Save dialog and exports the filtered or full Estate as formula-safe CSV.
+ */
+export function ExportEstateCSV(req: $models.EstateExportRequest): $CancellablePromise<string> {
+    return $Call.ByID(3100712695, req);
+}
+
+/**
+ * ExportEstatePDF opens a native OS Save dialog and exports the filtered or full Estate as a PDF report.
+ */
+export function ExportEstatePDF(req: $models.EstateExportRequest): $CancellablePromise<string> {
+    return $Call.ByID(707228557, req);
+}
+
+/**
  * GetClient returns full details, multiline notes, and failing-first domain rows for clientID.
  */
 export function GetClient(clientID: number): $CancellablePromise<$models.ClientDetailDTO> {
     return $Call.ByID(1767344802, clientID).then(($result: any) => {
         return $$createType1($result);
     });
+}
+
+/**
+ * GetClientSummaryText returns a plain-text status summary for one client suitable for emails or tickets.
+ */
+export function GetClientSummaryText(clientID: number): $CancellablePromise<string> {
+    return $Call.ByID(237325037, clientID);
 }
 
 /**

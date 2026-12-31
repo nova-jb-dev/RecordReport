@@ -1,6 +1,6 @@
 # Third-Party Software Notices and Licences
 
-RecordReport (`0.1.1`) is licensed under the MIT License (below).
+RecordReport (`0.2.0`) is licensed under the MIT License (below).
 This file contains the full copyright lines, licence texts, patent grants, and third-party notices for RecordReport and every third-party Go module, C-transpiled library, JavaScript package, and font included in the installed program, copied directly from the corresponding module and package directories.
 
 ---

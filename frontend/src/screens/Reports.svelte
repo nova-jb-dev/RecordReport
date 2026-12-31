@@ -55,6 +55,26 @@
   let exporting = $state(false);
   let copyingSummary = $state(false);
   let exportDetailed = $state(loadExportDetailed());
+  let viewWindowDays = $state(30);
+
+  const WINDOW_OPTIONS: { days: number; label: string }[] = [
+    { days: 30, label: '30 days' },
+    { days: 60, label: '60 days' },
+    { days: 90, label: '90 days' },
+    { days: 0, label: 'All time' },
+  ];
+
+  async function fetchDomainReports(idToLoad: number, winDays = viewWindowDays): Promise<DomainReportsDTO> {
+    if (getAPI().getDomainReportsWindow) {
+      return getAPI().getDomainReportsWindow!(idToLoad, winDays);
+    }
+    return getAPI().getDomainReports(idToLoad);
+  }
+
+  function changeWindow(nextDays: number) {
+    if (viewWindowDays === nextDays) return;
+    viewWindowDays = nextDays;
+  }
 
   function toggleExportMode() {
     exportDetailed = !exportDetailed;
@@ -67,7 +87,7 @@
     }
   }
 
-  async function refresh(targetId = domainId) {
+  async function refresh(targetId = domainId, winDays = viewWindowDays) {
     loading = true;
     loadError = '';
     try {
@@ -88,7 +108,7 @@
         idToLoad = list[0].id;
       }
       if (idToLoad > 0) {
-        const rep = await getAPI().getDomainReports(idToLoad);
+        const rep = await fetchDomainReports(idToLoad, winDays);
         reportsData = rep;
         rdnsInProgress = rep.rdnsInProgress;
         pendingIPs = rep.pendingIps ?? [];
@@ -109,7 +129,7 @@
   }
 
   $effect(() => {
-    void refresh(domainId);
+    void refresh(domainId, viewWindowDays);
   });
 
   function handleRdnsUpdate(payload: unknown) {
@@ -140,7 +160,8 @@
   async function classify(senderId: number, cls: 'genuine' | 'not_ours') {
     if (!reportsData) return;
     try {
-      reportsData = await getAPI().classifySender(reportsData.domainId, senderId, cls);
+      const updated = await getAPI().classifySender(reportsData.domainId, senderId, cls);
+      reportsData = viewWindowDays === 30 ? updated : await fetchDomainReports(reportsData.domainId, viewWindowDays);
     } catch (e) {
       onToast(errorMessage(e));
     }
@@ -210,13 +231,14 @@
   );
 
   async function exportSupplierCSV() {
-    if (!reportsData || exporting || !getAPI().exportDomainReportCSV) return;
+    if (!reportsData || exporting) return;
+    const fn = getAPI().exportDomainReportCSVWindow ?? getAPI().exportDomainReportCSV;
+    if (!fn) return;
     exporting = true;
     try {
-      const savedPath = await getAPI().exportDomainReportCSV!(
-        reportsData.domainId,
-        exportDetailed,
-      );
+      const savedPath = getAPI().exportDomainReportCSVWindow
+        ? await getAPI().exportDomainReportCSVWindow!(reportsData.domainId, exportDetailed, viewWindowDays)
+        : await getAPI().exportDomainReportCSV!(reportsData.domainId, exportDetailed);
       if (savedPath) {
         onToast('Report exported');
       }
@@ -228,13 +250,14 @@
   }
 
   async function copySupplierSummary() {
-    if (!reportsData || copyingSummary || !getAPI().getDomainReportTextSummary) return;
+    if (!reportsData || copyingSummary) return;
+    const fn = getAPI().getDomainReportTextSummaryWindow ?? getAPI().getDomainReportTextSummary;
+    if (!fn) return;
     copyingSummary = true;
     try {
-      const text = await getAPI().getDomainReportTextSummary!(
-        reportsData.domainId,
-        exportDetailed,
-      );
+      const text = getAPI().getDomainReportTextSummaryWindow
+        ? await getAPI().getDomainReportTextSummaryWindow!(reportsData.domainId, exportDetailed, viewWindowDays)
+        : await getAPI().getDomainReportTextSummary!(reportsData.domainId, exportDetailed);
       await navigator.clipboard.writeText(text);
       onToast('Summary copied');
     } catch (e) {
@@ -336,11 +359,32 @@
       />
 
       <section class="panel">
-        <h2>{reportsData.coveredDaysCount} of {reportsData.windowDays} days covered</h2>
+        <div class="window-head">
+          <h2>
+            {#if viewWindowDays === 0}
+              {reportsData.coveredDaysCount} {reportsData.coveredDaysCount === 1 ? 'day' : 'days'} covered (all time)
+            {:else}
+              {reportsData.coveredDaysCount} of {reportsData.windowDays} days covered
+            {/if}
+          </h2>
+          <div class="window-seg" role="group" aria-label="Report date window">
+            {#each WINDOW_OPTIONS as opt}
+              <button
+                type="button"
+                aria-pressed={viewWindowDays === opt.days}
+                onclick={() => changeWindow(opt.days)}
+              >
+                {opt.label}
+              </button>
+            {/each}
+          </div>
+        </div>
         <div
-          class="days"
+          class="days mt-12"
           role="img"
-          aria-label={`${reportsData.coveredDaysCount} of ${reportsData.windowDays} days covered. ${reportsData.missingSummary}.`}
+          aria-label={viewWindowDays === 0
+            ? `${reportsData.coveredDaysCount} days covered across all stored reports. ${reportsData.missingSummary}.`
+            : `${reportsData.coveredDaysCount} of ${reportsData.windowDays} days covered. ${reportsData.missingSummary}.`}
         >
           {#each reportsData.days as day}
             <i class={day.covered ? '' : 'no'} title={`${day.label}: ${day.covered ? 'Covered' : 'Missing'}`}></i>
@@ -471,7 +515,9 @@
                   {/if}
                 </div>
               </td>
-              <td data-l="Emails">{snd.emailsTotal.toLocaleString('en-GB')}</td>
+              <td data-l="Emails">
+                {(viewWindowDays === 0 ? snd.emailsTotal : snd.emails30d).toLocaleString('en-GB')}
+              </td>
               <td data-l="SPF">
                 <Tag kind={statusTagKind(snd.spfStatus)} label={authLabel(snd.spfStatus)} />
               </td>

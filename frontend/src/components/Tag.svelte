@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon, { type IconName } from './Icon.svelte';
 
-  export type TagKind = 'ok' | 'warn' | 'fail' | 'rev' | 'off';
+  export type TagKind = 'ok' | 'mon' | 'norua' | 'warn' | 'fail' | 'rev' | 'off';
 
   interface Props {
     kind: TagKind;
@@ -13,6 +13,8 @@
 
   const iconFor: Record<TagKind, IconName> = {
     ok: 'ok',
+    mon: 'eye',
+    norua: 'eyeOff',
     warn: 'warn',
     fail: 'fail',
     rev: 'rev',

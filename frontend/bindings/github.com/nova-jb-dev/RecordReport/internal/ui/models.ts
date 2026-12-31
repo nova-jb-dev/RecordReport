@@ -36,6 +36,7 @@ export class CheckDomainResultDTO {
     "spfStatus": string;
     "dkimStatus": string;
     "dmarcStatus": string;
+    "missingRua"?: boolean;
     "currentStage": string;
     "stageLabel": string;
     "dnsRoute": string;
@@ -90,10 +91,10 @@ export class CheckDomainResultDTO {
      * Creates a new CheckDomainResultDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): CheckDomainResultDTO {
-        const $$createField17_0 = $$createType1;
+        const $$createField18_0 = $$createType1;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("findings" in $$parsedSource) {
-            $$parsedSource["findings"] = $$createField17_0($$parsedSource["findings"]);
+            $$parsedSource["findings"] = $$createField18_0($$parsedSource["findings"]);
         }
         return new CheckDomainResultDTO($$parsedSource as Partial<CheckDomainResultDTO>);
     }
@@ -279,6 +280,7 @@ export class ClientDomainRowDTO {
     "spfStatus": string;
     "dkimStatus": string;
     "dmarcStatus": string;
+    "missingRua"?: boolean;
     "checkedAt"?: string;
     "nextReviewDue"?: string;
     "reviewStatus"?: string;
@@ -325,10 +327,10 @@ export class ClientDomainRowDTO {
      * Creates a new ClientDomainRowDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): ClientDomainRowDTO {
-        const $$createField14_0 = $$createType1;
+        const $$createField15_0 = $$createType1;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("findings" in $$parsedSource) {
-            $$parsedSource["findings"] = $$createField14_0($$parsedSource["findings"]);
+            $$parsedSource["findings"] = $$createField15_0($$parsedSource["findings"]);
         }
         return new ClientDomainRowDTO($$parsedSource as Partial<ClientDomainRowDTO>);
     }
@@ -561,6 +563,7 @@ export class DashboardDomainItem {
     "spfStatus": string;
     "dkimStatus": string;
     "dmarcStatus": string;
+    "missingRua"?: boolean;
     "lastCheckedAt"?: string;
     "nextReviewDue"?: string;
     "reviewStatus"?: string;
@@ -696,6 +699,7 @@ export class DomainDetailDTO {
     "spfStatus": string;
     "dkimStatus": string;
     "dmarcStatus": string;
+    "missingRua"?: boolean;
     "dnsRoute"?: string;
     "cachedWarning": boolean;
     "lastCheckedAt"?: string;
@@ -809,66 +813,66 @@ export class DomainDetailDTO {
      * Creates a new DomainDetailDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): DomainDetailDTO {
-        const $$createField27_0 = $$createType6;
         const $$createField28_0 = $$createType6;
-        const $$createField31_0 = $$createType15;
-        const $$createField36_0 = $$createType17;
-        const $$createField37_0 = $$createType19;
-        const $$createField38_0 = $$createType6;
-        const $$createField39_0 = $$createType21;
-        const $$createField43_0 = $$createType23;
-        const $$createField44_0 = $$createType1;
-        const $$createField45_0 = $$createType24;
-        const $$createField46_0 = $$createType26;
+        const $$createField29_0 = $$createType6;
+        const $$createField32_0 = $$createType15;
+        const $$createField37_0 = $$createType17;
+        const $$createField38_0 = $$createType19;
+        const $$createField39_0 = $$createType6;
+        const $$createField40_0 = $$createType21;
+        const $$createField44_0 = $$createType23;
+        const $$createField45_0 = $$createType1;
+        const $$createField46_0 = $$createType24;
         const $$createField47_0 = $$createType26;
-        const $$createField53_0 = $$createType26;
-        const $$createField54_0 = $$createType28;
-        const $$createField55_0 = $$createType30;
+        const $$createField48_0 = $$createType26;
+        const $$createField54_0 = $$createType26;
+        const $$createField55_0 = $$createType28;
+        const $$createField56_0 = $$createType30;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("mxHosts" in $$parsedSource) {
-            $$parsedSource["mxHosts"] = $$createField27_0($$parsedSource["mxHosts"]);
+            $$parsedSource["mxHosts"] = $$createField28_0($$parsedSource["mxHosts"]);
         }
         if ("spfRecords" in $$parsedSource) {
-            $$parsedSource["spfRecords"] = $$createField28_0($$parsedSource["spfRecords"]);
+            $$parsedSource["spfRecords"] = $$createField29_0($$parsedSource["spfRecords"]);
         }
         if ("spfTree" in $$parsedSource) {
-            $$parsedSource["spfTree"] = $$createField31_0($$parsedSource["spfTree"]);
+            $$parsedSource["spfTree"] = $$createField32_0($$parsedSource["spfTree"]);
         }
         if ("dkimSelectors" in $$parsedSource) {
-            $$parsedSource["dkimSelectors"] = $$createField36_0($$parsedSource["dkimSelectors"]);
+            $$parsedSource["dkimSelectors"] = $$createField37_0($$parsedSource["dkimSelectors"]);
         }
         if ("customSelectors" in $$parsedSource) {
-            $$parsedSource["customSelectors"] = $$createField37_0($$parsedSource["customSelectors"]);
+            $$parsedSource["customSelectors"] = $$createField38_0($$parsedSource["customSelectors"]);
         }
         if ("dmarcRecords" in $$parsedSource) {
-            $$parsedSource["dmarcRecords"] = $$createField38_0($$parsedSource["dmarcRecords"]);
+            $$parsedSource["dmarcRecords"] = $$createField39_0($$parsedSource["dmarcRecords"]);
         }
         if ("dmarcParsed" in $$parsedSource) {
-            $$parsedSource["dmarcParsed"] = $$createField39_0($$parsedSource["dmarcParsed"]);
+            $$parsedSource["dmarcParsed"] = $$createField40_0($$parsedSource["dmarcParsed"]);
         }
         if ("ruaChecks" in $$parsedSource) {
-            $$parsedSource["ruaChecks"] = $$createField43_0($$parsedSource["ruaChecks"]);
+            $$parsedSource["ruaChecks"] = $$createField44_0($$parsedSource["ruaChecks"]);
         }
         if ("findings" in $$parsedSource) {
-            $$parsedSource["findings"] = $$createField44_0($$parsedSource["findings"]);
+            $$parsedSource["findings"] = $$createField45_0($$parsedSource["findings"]);
         }
         if ("gate" in $$parsedSource) {
-            $$parsedSource["gate"] = $$createField45_0($$parsedSource["gate"]);
+            $$parsedSource["gate"] = $$createField46_0($$parsedSource["gate"]);
         }
         if ("savedSuggestion" in $$parsedSource) {
-            $$parsedSource["savedSuggestion"] = $$createField46_0($$parsedSource["savedSuggestion"]);
+            $$parsedSource["savedSuggestion"] = $$createField47_0($$parsedSource["savedSuggestion"]);
         }
         if ("withdrawnSuggestion" in $$parsedSource) {
-            $$parsedSource["withdrawnSuggestion"] = $$createField47_0($$parsedSource["withdrawnSuggestion"]);
+            $$parsedSource["withdrawnSuggestion"] = $$createField48_0($$parsedSource["withdrawnSuggestion"]);
         }
         if ("rollbackRecord" in $$parsedSource) {
-            $$parsedSource["rollbackRecord"] = $$createField53_0($$parsedSource["rollbackRecord"]);
+            $$parsedSource["rollbackRecord"] = $$createField54_0($$parsedSource["rollbackRecord"]);
         }
         if ("openReview" in $$parsedSource) {
-            $$parsedSource["openReview"] = $$createField54_0($$parsedSource["openReview"]);
+            $$parsedSource["openReview"] = $$createField55_0($$parsedSource["openReview"]);
         }
         if ("history" in $$parsedSource) {
-            $$parsedSource["history"] = $$createField55_0($$parsedSource["history"]);
+            $$parsedSource["history"] = $$createField56_0($$parsedSource["history"]);
         }
         return new DomainDetailDTO($$parsedSource as Partial<DomainDetailDTO>);
     }
@@ -992,6 +996,7 @@ export class DomainReportsDTO {
     "needsReportAddress"?: boolean;
     "reportCount": number;
     "windowDays": number;
+    "viewWindowDays": number;
     "coveredDaysCount": number;
     "missingSummary": string;
     "windowStartLabel": string;
@@ -1022,6 +1027,9 @@ export class DomainReportsDTO {
         }
         if (!("windowDays" in $$source)) {
             this["windowDays"] = 0;
+        }
+        if (!("viewWindowDays" in $$source)) {
+            this["viewWindowDays"] = 0;
         }
         if (!("coveredDaysCount" in $$source)) {
             this["coveredDaysCount"] = 0;
@@ -1055,26 +1063,26 @@ export class DomainReportsDTO {
      * Creates a new DomainReportsDTO instance from a string or object.
      */
     static createFrom($$source: any = {}): DomainReportsDTO {
-        const $$createField12_0 = $$createType38;
-        const $$createField13_0 = $$createType40;
-        const $$createField14_0 = $$createType24;
-        const $$createField16_0 = $$createType6;
-        const $$createField17_0 = $$createType42;
+        const $$createField13_0 = $$createType38;
+        const $$createField14_0 = $$createType40;
+        const $$createField15_0 = $$createType24;
+        const $$createField17_0 = $$createType6;
+        const $$createField18_0 = $$createType42;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("days" in $$parsedSource) {
-            $$parsedSource["days"] = $$createField12_0($$parsedSource["days"]);
+            $$parsedSource["days"] = $$createField13_0($$parsedSource["days"]);
         }
         if ("senders" in $$parsedSource) {
-            $$parsedSource["senders"] = $$createField13_0($$parsedSource["senders"]);
+            $$parsedSource["senders"] = $$createField14_0($$parsedSource["senders"]);
         }
         if ("gate" in $$parsedSource) {
-            $$parsedSource["gate"] = $$createField14_0($$parsedSource["gate"]);
+            $$parsedSource["gate"] = $$createField15_0($$parsedSource["gate"]);
         }
         if ("pendingIps" in $$parsedSource) {
-            $$parsedSource["pendingIps"] = $$createField16_0($$parsedSource["pendingIps"]);
+            $$parsedSource["pendingIps"] = $$createField17_0($$parsedSource["pendingIps"]);
         }
         if ("pendingUnknownDomains" in $$parsedSource) {
-            $$parsedSource["pendingUnknownDomains"] = $$createField17_0($$parsedSource["pendingUnknownDomains"]);
+            $$parsedSource["pendingUnknownDomains"] = $$createField18_0($$parsedSource["pendingUnknownDomains"]);
         }
         return new DomainReportsDTO($$parsedSource as Partial<DomainReportsDTO>);
     }
@@ -1231,6 +1239,7 @@ export class EstateData {
     "totalDomains": number;
     "fixCount": number;
     "overdueCount": number;
+    "missingRuaCount": number;
 
     /** Creates a new EstateData instance. */
     constructor($$source: Partial<EstateData> = {}) {
@@ -1254,6 +1263,9 @@ export class EstateData {
         }
         if (!("overdueCount" in $$source)) {
             this["overdueCount"] = 0;
+        }
+        if (!("missingRuaCount" in $$source)) {
+            this["missingRuaCount"] = 0;
         }
 
         Object.assign(this, $$source);
@@ -1297,6 +1309,7 @@ export class EstateDomainItem {
     "spfStatus": string;
     "dkimStatus": string;
     "dmarcStatus": string;
+    "missingRua"?: boolean;
     "lastCheckedAt"?: string;
     "nextReviewDue"?: string;
     "reviewStatus"?: string;
@@ -1353,6 +1366,46 @@ export class EstateDomainItem {
     static createFrom($$source: any = {}): EstateDomainItem {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new EstateDomainItem($$parsedSource as Partial<EstateDomainItem>);
+    }
+}
+
+/**
+ * EstateExportRequest captures active Estate filters for filtered or full CSV/PDF export.
+ */
+export class EstateExportRequest {
+    "useFilters": boolean;
+    "clientId": number;
+    "stage": string;
+    "query": string;
+    "missingRua": boolean;
+
+    /** Creates a new EstateExportRequest instance. */
+    constructor($$source: Partial<EstateExportRequest> = {}) {
+        if (!("useFilters" in $$source)) {
+            this["useFilters"] = false;
+        }
+        if (!("clientId" in $$source)) {
+            this["clientId"] = 0;
+        }
+        if (!("stage" in $$source)) {
+            this["stage"] = "";
+        }
+        if (!("query" in $$source)) {
+            this["query"] = "";
+        }
+        if (!("missingRua" in $$source)) {
+            this["missingRua"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new EstateExportRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): EstateExportRequest {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new EstateExportRequest($$parsedSource as Partial<EstateExportRequest>);
     }
 }
 
@@ -1645,6 +1698,90 @@ export class ParseDomainPreview {
             $$parsedSource["rejected"] = $$createField1_0($$parsedSource["rejected"]);
         }
         return new ParseDomainPreview($$parsedSource as Partial<ParseDomainPreview>);
+    }
+}
+
+/**
+ * PruneReportsPreviewDTO previews how many raw reports and rows will be removed before housekeeping runs.
+ */
+export class PruneReportsPreviewDTO {
+    "keepDays": number;
+    "cutoffDate": string;
+    "reportsToDelete": number;
+    "rowsToDelete": number;
+    "remainingReports": number;
+
+    /** Creates a new PruneReportsPreviewDTO instance. */
+    constructor($$source: Partial<PruneReportsPreviewDTO> = {}) {
+        if (!("keepDays" in $$source)) {
+            this["keepDays"] = 0;
+        }
+        if (!("cutoffDate" in $$source)) {
+            this["cutoffDate"] = "";
+        }
+        if (!("reportsToDelete" in $$source)) {
+            this["reportsToDelete"] = 0;
+        }
+        if (!("rowsToDelete" in $$source)) {
+            this["rowsToDelete"] = 0;
+        }
+        if (!("remainingReports" in $$source)) {
+            this["remainingReports"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PruneReportsPreviewDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PruneReportsPreviewDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PruneReportsPreviewDTO($$parsedSource as Partial<PruneReportsPreviewDTO>);
+    }
+}
+
+/**
+ * PruneReportsResultDTO summarises a completed report housekeeping prune and its safety backup.
+ */
+export class PruneReportsResultDTO {
+    "keepDays": number;
+    "cutoffDate": string;
+    "deletedReports": number;
+    "deletedRows": number;
+    "remainingReports": number;
+    "backupPath": string;
+
+    /** Creates a new PruneReportsResultDTO instance. */
+    constructor($$source: Partial<PruneReportsResultDTO> = {}) {
+        if (!("keepDays" in $$source)) {
+            this["keepDays"] = 0;
+        }
+        if (!("cutoffDate" in $$source)) {
+            this["cutoffDate"] = "";
+        }
+        if (!("deletedReports" in $$source)) {
+            this["deletedReports"] = 0;
+        }
+        if (!("deletedRows" in $$source)) {
+            this["deletedRows"] = 0;
+        }
+        if (!("remainingReports" in $$source)) {
+            this["remainingReports"] = 0;
+        }
+        if (!("backupPath" in $$source)) {
+            this["backupPath"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PruneReportsResultDTO instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PruneReportsResultDTO {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PruneReportsResultDTO($$parsedSource as Partial<PruneReportsResultDTO>);
     }
 }
 

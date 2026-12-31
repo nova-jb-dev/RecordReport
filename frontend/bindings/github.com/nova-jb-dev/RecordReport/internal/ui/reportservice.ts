@@ -53,19 +53,32 @@ export function DismissUploadSummary(uploadID: number): $CancellablePromise<void
 }
 
 /**
- * ExportDomainReportCSV opens a native OS Save dialog and writes a formula-safe supplier CSV.
- * When detailed is false (Standard), it exports one grouped row per sender matching the app's table.
- * When detailed is true (Detailed), it breaks each sender down by source IP and reverse DNS.
+ * ExportDomainReportCSV opens a native OS Save dialog and writes a formula-safe supplier CSV for the default 30-day window.
  */
 export function ExportDomainReportCSV(domainID: number, detailed: boolean): $CancellablePromise<string> {
     return $Call.ByID(161640375, domainID, detailed);
 }
 
 /**
- * GetDomainReportTextSummary returns a plain-text supplier summary (Standard grouped or Detailed per-IP).
+ * ExportDomainReportCSVWindow opens a native OS Save dialog and writes a formula-safe supplier CSV
+ * scoped to windowDays (30, 60, 90, or 0 for all time).
+ */
+export function ExportDomainReportCSVWindow(domainID: number, detailed: boolean, windowDays: number): $CancellablePromise<string> {
+    return $Call.ByID(1698372807, domainID, detailed, windowDays);
+}
+
+/**
+ * GetDomainReportTextSummary returns a plain-text supplier summary for the default 30-day window.
  */
 export function GetDomainReportTextSummary(domainID: number, detailed: boolean): $CancellablePromise<string> {
     return $Call.ByID(133639022, domainID, detailed);
+}
+
+/**
+ * GetDomainReportTextSummaryWindow returns a plain-text supplier summary scoped to windowDays (30, 60, 90, or 0 for all time).
+ */
+export function GetDomainReportTextSummaryWindow(domainID: number, detailed: boolean, windowDays: number): $CancellablePromise<string> {
+    return $Call.ByID(3174850386, domainID, detailed, windowDays);
 }
 
 /**
@@ -73,6 +86,16 @@ export function GetDomainReportTextSummary(domainID: number, detailed: boolean):
  */
 export function GetDomainReports(domainID: number): $CancellablePromise<$models.DomainReportsDTO> {
     return $Call.ByID(1007085382, domainID).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
+ * GetDomainReportsWindow returns coverage, sender rows (scoped to windowDays: 30, 60, 90, or 0 for all time),
+ * the standard move-forward gate, and reverse-DNS status.
+ */
+export function GetDomainReportsWindow(domainID: number, windowDays: number): $CancellablePromise<$models.DomainReportsDTO> {
+    return $Call.ByID(1166151578, domainID, windowDays).then(($result: any) => {
         return $$createType1($result);
     });
 }

@@ -41,6 +41,35 @@
   );
 
   let showAddDomains = $state(false);
+  let copyingSummary = $state(false);
+  let exportingCSV = $state(false);
+
+  async function copyClientSummary() {
+    if (!client || copyingSummary || !getAPI().getClientSummaryText) return;
+    copyingSummary = true;
+    try {
+      const text = await getAPI().getClientSummaryText!(client.id);
+      await navigator.clipboard.writeText(text);
+      onToast('Client summary copied');
+    } catch (err) {
+      onToast(errorMessage(err));
+    } finally {
+      copyingSummary = false;
+    }
+  }
+
+  async function exportClientCSV() {
+    if (!client || exportingCSV || !getAPI().exportClientSummaryCSV) return;
+    exportingCSV = true;
+    try {
+      const saved = await getAPI().exportClientSummaryCSV!(client.id);
+      if (saved) onToast('Client CSV exported');
+    } catch (err) {
+      onToast(errorMessage(err));
+    } finally {
+      exportingCSV = false;
+    }
+  }
 
   export async function refresh(targetId = clientId) {
     if (targetId <= 0) {
@@ -254,6 +283,37 @@
         />
       {/each}
     </div>
+  {/if}
+
+  {#if client.domains.length > 0}
+    <section class="panel mt-20">
+      <div class="export-bar">
+        <div>
+          <h2>Export client summary</h2>
+          <p class="dim sm mt-8">
+            Copy a plain-text status update or save a CSV of {client.name}'s domains, stages, and blockers.
+          </p>
+        </div>
+        <div class="acts">
+          <button
+            class="b"
+            type="button"
+            disabled={copyingSummary}
+            onclick={copyClientSummary}
+          >
+            {copyingSummary ? 'Copying...' : 'Copy summary'}
+          </button>
+          <button
+            class="b p"
+            type="button"
+            disabled={exportingCSV}
+            onclick={exportClientCSV}
+          >
+            {exportingCSV ? 'Exporting...' : 'Export CSV'}
+          </button>
+        </div>
+      </div>
+    </section>
   {/if}
 {/if}
 

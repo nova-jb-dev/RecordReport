@@ -4,7 +4,7 @@ Unicode true
 !define INFO_COMPANYNAME    "Brackley Dev"
 !define INFO_PRODUCTNAME    "RecordReport"
 !ifndef INFO_PRODUCTVERSION
-    !define INFO_PRODUCTVERSION "0.1.1"
+    !define INFO_PRODUCTVERSION "0.2.0"
 !endif
 !define INFO_COPYRIGHT      "Copyright (c) 2026 Jake Brackley"
 !define PRODUCT_EXECUTABLE  "RecordReport.exe"

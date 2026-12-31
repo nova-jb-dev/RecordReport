@@ -33,10 +33,29 @@ func NewReportService(b *Backend) *ReportService {
 	return &ReportService{b: b}
 }
 
+func normaliseViewWindowDays(windowDays int) (int, error) {
+	switch windowDays {
+	case 0, 30, 60, 90:
+		return windowDays, nil
+	default:
+		return 0, errors.New("report window must be 30, 60, 90 days, or all time (0)")
+	}
+}
+
 // GetDomainReports returns 30-day UTC coverage, sender rows, move-forward gate, and reverse-DNS status.
 func (s *ReportService) GetDomainReports(domainID int64) (DomainReportsDTO, error) {
+	return s.GetDomainReportsWindow(domainID, 30)
+}
+
+// GetDomainReportsWindow returns coverage, sender rows (scoped to windowDays: 30, 60, 90, or 0 for all time),
+// the standard move-forward gate, and reverse-DNS status.
+func (s *ReportService) GetDomainReportsWindow(domainID int64, windowDays int) (DomainReportsDTO, error) {
 	if domainID <= 0 {
 		return DomainReportsDTO{}, errors.New("invalid domain id")
+	}
+	viewDays, err := normaliseViewWindowDays(windowDays)
+	if err != nil {
+		return DomainReportsDTO{}, err
 	}
 	ctx := s.b.ctx
 	dom, err := s.b.st.GetDomain(ctx, domainID)
@@ -93,29 +112,94 @@ func (s *ReportService) GetDomainReports(domainID int64) (DomainReportsDTO, erro
 	if hasTodayData {
 		windowEnd = todayUTC
 	}
-	winDays := cfg.ReportWindowDays
-	if winDays <= 0 {
-		winDays = 30
+	winDays := viewDays
+	if viewDays == 30 && cfg.ReportWindowDays > 0 {
+		winDays = cfg.ReportWindowDays
 	}
-	windowSet := make(map[string]bool, winDays)
-	days := make([]DayCoverageDTO, 0, winDays)
+	var windowSet map[string]bool
+	var days []DayCoverageDTO
 	coveredCount := 0
 	var missingDates []time.Time
-	for i := winDays - 1; i >= 0; i-- {
-		d := windowEnd.AddDate(0, 0, -i)
-		key := d.Format("2006-01-02")
-		windowSet[key] = true
-		cov := coveredAll[key]
-		if cov {
-			coveredCount++
-		} else {
-			missingDates = append(missingDates, d)
+	windowStartLabel := ""
+	windowEndLabel := windowEnd.Format("2 Jan")
+	missingSummary := ""
+
+	if viewDays == 0 {
+		coveredCount = len(coveredAll)
+		earliestKey := ""
+		latestKey := ""
+		for day := range coveredAll {
+			if earliestKey == "" || day < earliestKey {
+				earliestKey = day
+			}
+			if latestKey == "" || day > latestKey {
+				latestKey = day
+			}
 		}
-		days = append(days, DayCoverageDTO{
-			Date:    key,
-			Label:   d.Format("2 Jan"),
-			Covered: cov,
-		})
+		for _, r := range rows {
+			if r.UTCDay != "" {
+				if earliestKey == "" || r.UTCDay < earliestKey {
+					earliestKey = r.UTCDay
+				}
+				if latestKey == "" || r.UTCDay > latestKey {
+					latestKey = r.UTCDay
+				}
+			}
+		}
+		if earliestKey != "" && latestKey != "" {
+			if startT, err1 := time.Parse("2006-01-02", earliestKey); err1 == nil {
+				if endT, err2 := time.Parse("2006-01-02", latestKey); err2 == nil && !endT.Before(startT) {
+					windowStartLabel = startT.Format("2 Jan 2006")
+					windowEndLabel = endT.Format("2 Jan 2006")
+					span := int(endT.Sub(startT)/(24*time.Hour)) + 1
+					if span > 90 {
+						// Cap visual bar strip to the latest 90 days while keeping all-time sender totals & counts.
+						startT = endT.AddDate(0, 0, -89)
+						span = 90
+					}
+					days = make([]DayCoverageDTO, 0, span)
+					for i := 0; i < span; i++ {
+						d := startT.AddDate(0, 0, i)
+						key := d.Format("2006-01-02")
+						days = append(days, DayCoverageDTO{
+							Date:    key,
+							Label:   d.Format("2 Jan"),
+							Covered: coveredAll[key],
+						})
+					}
+				}
+			}
+		}
+		if coveredCount == 0 {
+			missingSummary = "No reports uploaded yet"
+		} else {
+			dayWord := "days"
+			if coveredCount == 1 {
+				dayWord = "day"
+			}
+			missingSummary = fmt.Sprintf("All stored history (%d covered %s)", coveredCount, dayWord)
+		}
+	} else {
+		windowSet = make(map[string]bool, winDays)
+		days = make([]DayCoverageDTO, 0, winDays)
+		for i := winDays - 1; i >= 0; i-- {
+			d := windowEnd.AddDate(0, 0, -i)
+			key := d.Format("2006-01-02")
+			windowSet[key] = true
+			cov := coveredAll[key]
+			if cov {
+				coveredCount++
+			} else {
+				missingDates = append(missingDates, d)
+			}
+			days = append(days, DayCoverageDTO{
+				Date:    key,
+				Label:   d.Format("2 Jan"),
+				Covered: cov,
+			})
+		}
+		windowStartLabel = windowEnd.AddDate(0, 0, -(winDays - 1)).Format("2 Jan")
+		missingSummary = formatMissingDaysSummary(missingDates, winDays)
 	}
 
 	gate, _ := stage.EvaluateGate(ctx, s.b.st, s.b.clk, dom, cfg)
@@ -162,13 +246,20 @@ func (s *ReportService) GetDomainReports(domainID int64) (DomainReportsDTO, erro
 		if !ok {
 			continue
 		}
+		inView := windowSet == nil || windowSet[r.UTCDay]
 		ag := aggBySender[sid]
 		if ag == nil {
 			ag = &senderAgg{spf: r.SPFStatus, dkim: r.DKIMStatus, dmarcPass: r.DMARCPass, allExempt: true}
 			aggBySender[sid] = ag
 		}
 		ag.total += r.MsgCount
-		if windowSet[r.UTCDay] {
+		if inView {
+			if !ag.hasRows30d {
+				ag.spf = r.SPFStatus
+				ag.dkim = r.DKIMStatus
+				ag.dmarcPass = r.DMARCPass
+				ag.anyFail = false
+			}
 			ag.total30d += r.MsgCount
 			ag.hasRows30d = true
 			if !r.IsForwarded || r.ForwardedViaSenderID == nil {
@@ -176,15 +267,22 @@ func (s *ReportService) GetDomainReports(domainID int64) (DomainReportsDTO, erro
 			} else if dec, ok := decisions[*r.ForwardedViaSenderID]; !ok || dec.Classification != "genuine" {
 				ag.allExempt = false
 			}
+			ag.spf = worseAuthStatus(ag.spf, r.SPFStatus)
+			ag.dkim = worseAuthStatus(ag.dkim, r.DKIMStatus)
+			if !r.DMARCPass {
+				ag.anyFail = true
+				ag.dmarcPass = false
+			}
+		} else if !ag.hasRows30d {
+			ag.spf = worseAuthStatus(ag.spf, r.SPFStatus)
+			ag.dkim = worseAuthStatus(ag.dkim, r.DKIMStatus)
+			if !r.DMARCPass {
+				ag.anyFail = true
+				ag.dmarcPass = false
+			}
 		}
 		if r.UTCDay > ag.lastDay {
 			ag.lastDay = r.UTCDay
-		}
-		ag.spf = worseAuthStatus(ag.spf, r.SPFStatus)
-		ag.dkim = worseAuthStatus(ag.dkim, r.DKIMStatus)
-		if !r.DMARCPass {
-			ag.anyFail = true
-			ag.dmarcPass = false
 		}
 		if wantSPF := spfDomBySender[sid]; wantSPF != "" && r.AuthSPFJSON != "" && r.AuthSPFJSON != "null" {
 			var authSPF []report.AuthSPF
@@ -290,10 +388,11 @@ func (s *ReportService) GetDomainReports(domainID int64) (DomainReportsDTO, erro
 		NeedsReportAddress: needsReportAddress,
 		ReportCount:        len(reports),
 		WindowDays:         winDays,
+		ViewWindowDays:     viewDays,
 		CoveredDaysCount:   coveredCount,
-		MissingSummary:     formatMissingDaysSummary(missingDates, winDays),
-		WindowStartLabel:   windowEnd.AddDate(0, 0, -(winDays - 1)).Format("2 Jan"),
-		WindowEndLabel:     windowEnd.Format("2 Jan"),
+		MissingSummary:     missingSummary,
+		WindowStartLabel:   windowStartLabel,
+		WindowEndLabel:     windowEndLabel,
 		Days:               days,
 		Senders:            senderDTOs,
 		Gate:               gate,
@@ -1040,12 +1139,20 @@ func (s *ReportService) SplitSender(domainID, senderID int64, identityIDs []int6
 	return s.GetDomainReports(domainID)
 }
 
-// ExportDomainReportCSV opens a native OS Save dialog and writes a formula-safe supplier CSV.
-// When detailed is false (Standard), it exports one grouped row per sender matching the app's table.
-// When detailed is true (Detailed), it breaks each sender down by source IP and reverse DNS.
+// ExportDomainReportCSV opens a native OS Save dialog and writes a formula-safe supplier CSV for the default 30-day window.
 func (s *ReportService) ExportDomainReportCSV(domainID int64, detailed bool) (string, error) {
+	return s.ExportDomainReportCSVWindow(domainID, detailed, 30)
+}
+
+// ExportDomainReportCSVWindow opens a native OS Save dialog and writes a formula-safe supplier CSV
+// scoped to windowDays (30, 60, 90, or 0 for all time).
+func (s *ReportService) ExportDomainReportCSVWindow(domainID int64, detailed bool, windowDays int) (string, error) {
 	if domainID <= 0 {
 		return "", errors.New("invalid domain id")
+	}
+	viewDays, err := normaliseViewWindowDays(windowDays)
+	if err != nil {
+		return "", err
 	}
 	h := s.b.getHost()
 	if err := requireHost(h); err != nil {
@@ -1058,7 +1165,12 @@ func (s *ReportService) ExportDomainReportCSV(domainID int64, detailed bool) (st
 		}
 		return "", err
 	}
-	cfg := s.b.loadStageSettings(s.b.ctx)
+	winDays := viewDays
+	if viewDays == 30 {
+		if cfg := s.b.loadStageSettings(s.b.ctx); cfg.ReportWindowDays > 0 {
+			winDays = cfg.ReportWindowDays
+		}
+	}
 	safeDom := strings.ReplaceAll(dom.FQDN, ".", "-")
 	suffix := "standard"
 	if detailed {
@@ -1075,16 +1187,25 @@ func (s *ReportService) ExportDomainReportCSV(domainID int64, detailed bool) (st
 	if err != nil || strings.TrimSpace(dest) == "" {
 		return "", err
 	}
-	if err := export.ExportDomainReportCSVToFile(s.b.ctx, s.b.st, s.b.clk, dom, cfg.ReportWindowDays, detailed, dest); err != nil {
+	if err := export.ExportDomainReportCSVToFile(s.b.ctx, s.b.st, s.b.clk, dom, winDays, detailed, dest); err != nil {
 		return "", err
 	}
 	return dest, nil
 }
 
-// GetDomainReportTextSummary returns a plain-text supplier summary (Standard grouped or Detailed per-IP).
+// GetDomainReportTextSummary returns a plain-text supplier summary for the default 30-day window.
 func (s *ReportService) GetDomainReportTextSummary(domainID int64, detailed bool) (string, error) {
+	return s.GetDomainReportTextSummaryWindow(domainID, detailed, 30)
+}
+
+// GetDomainReportTextSummaryWindow returns a plain-text supplier summary scoped to windowDays (30, 60, 90, or 0 for all time).
+func (s *ReportService) GetDomainReportTextSummaryWindow(domainID int64, detailed bool, windowDays int) (string, error) {
 	if domainID <= 0 {
 		return "", errors.New("invalid domain id")
+	}
+	viewDays, err := normaliseViewWindowDays(windowDays)
+	if err != nil {
+		return "", err
 	}
 	dom, err := s.b.st.GetDomain(s.b.ctx, domainID)
 	if err != nil {
@@ -1093,8 +1214,13 @@ func (s *ReportService) GetDomainReportTextSummary(domainID int64, detailed bool
 		}
 		return "", err
 	}
-	cfg := s.b.loadStageSettings(s.b.ctx)
-	data, err := export.BuildSupplierReport(s.b.ctx, s.b.st, s.b.clk, dom, cfg.ReportWindowDays)
+	winDays := viewDays
+	if viewDays == 30 {
+		if cfg := s.b.loadStageSettings(s.b.ctx); cfg.ReportWindowDays > 0 {
+			winDays = cfg.ReportWindowDays
+		}
+	}
+	data, err := export.BuildSupplierReport(s.b.ctx, s.b.st, s.b.clk, dom, winDays)
 	if err != nil {
 		return "", err
 	}

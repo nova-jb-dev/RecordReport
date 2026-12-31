@@ -13,6 +13,7 @@ import (
 	"github.com/nova-jb-dev/RecordReport/internal/dmarc"
 	"github.com/nova-jb-dev/RecordReport/internal/dnsx"
 	"github.com/nova-jb-dev/RecordReport/internal/domain"
+	"github.com/nova-jb-dev/RecordReport/internal/export"
 	"github.com/nova-jb-dev/RecordReport/internal/review"
 	"github.com/nova-jb-dev/RecordReport/internal/sender"
 	"github.com/nova-jb-dev/RecordReport/internal/spf"
@@ -40,6 +41,34 @@ func (s *DomainService) ListDomains() ([]DashboardDomainItem, error) {
 		return nil, err
 	}
 	return dash.Domains, nil
+}
+
+// FormatDNSRequest builds a ticket-ready plain-text DNS change request (Record Type, Host with
+// provider auto-fill hint, and Points to address) for copying on the Domain screen.
+func (s *DomainService) FormatDNSRequest(domainID int64, recordType, host, value string) (string, error) {
+	if domainID <= 0 {
+		return "", errors.New("invalid domain id")
+	}
+	dom, err := s.b.st.GetDomain(s.b.ctx, domainID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return "", errors.New("that domain has been removed")
+		}
+		return "", err
+	}
+	rt := strings.ToUpper(strings.TrimSpace(recordType))
+	if rt == "" {
+		rt = "TXT"
+	}
+	if rt != "TXT" && rt != "CNAME" {
+		return "", errors.New("record type must be TXT or CNAME")
+	}
+	cleanHost := sanitiseSingleLine(host, 255)
+	cleanValue := sanitiseSingleLine(value, 2048)
+	if cleanHost == "" || cleanValue == "" {
+		return "", errors.New("host and record value are required")
+	}
+	return export.FormatDNSRequest(rt, cleanHost, dom.FQDN, cleanValue), nil
 }
 
 // GetDomain returns the complete Domain screen state for domainID.
@@ -145,7 +174,7 @@ func (s *DomainService) GetDomain(domainID int64) (DomainDetailDTO, error) {
 	if hasChk || hasGood {
 		dto.SPFStatus = displayChk.SPFStatus
 		dto.DKIMStatus = displayChk.DKIMStatus
-		dto.DMARCStatus = displayChk.DMARCStatus
+		dto.DMARCStatus, dto.MissingRUA = stage.DisplayDMARCStatus(displayChk, true)
 		dto.DNSRoute = displayChk.DNSRoute
 		dto.CachedWarning = displayChk.DNSCachedWarning
 		dto.LastCheckedAt = displayChk.CheckedAt.In(nowLocal.Location()).Format(time.RFC3339)

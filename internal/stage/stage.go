@@ -33,6 +33,9 @@ func DeriveStageFromCheck(out check.Outcome, isParked bool) string {
 	case "quarantine":
 		return StageQuarantine
 	case "none":
+		if !isParked && !hasValidRUAs(out.DMARC.Parsed.RUA) {
+			return StageFixRecords
+		}
 		return StageMonitor
 	default:
 		return StageFixRecords

@@ -6,6 +6,8 @@ describe('api helpers', () => {
     expect(statusTagKind('ok')).toBe('ok');
     expect(statusTagKind('pass')).toBe('ok');
     expect(statusTagKind('matches')).toBe('ok');
+    expect(statusTagKind('mon')).toBe('mon');
+    expect(statusTagKind('norua')).toBe('norua');
     expect(statusTagKind('warn')).toBe('warn');
     expect(statusTagKind('pass_with_notes')).toBe('warn');
     expect(statusTagKind('couldnt_check')).toBe('warn');
